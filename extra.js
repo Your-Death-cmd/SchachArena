@@ -163,10 +163,23 @@ renderTop=function(){
  const tp=$("topProfile");
  if(token){tp.innerHTML="<span class='online-dot on' style='width:12px;height:12px;border-width:2px'></span> <b>"+esc(profile.name)+"</b> ▾";}
 };
+/* Dropdowns schließen bei Klick und Scroll (Hover öffnet erst nach Verlassen wieder) */
+function closeDropdowns(){
+ document.querySelectorAll(".nav-item,.profile-wrap").forEach(el=>el.classList.add("dropdown-closed"));
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+}
+document.querySelectorAll(".nav-item,.profile-wrap").forEach(el=>{
+ el.addEventListener("mouseleave",()=>el.classList.remove("dropdown-closed"));
+ el.querySelectorAll("button").forEach(b=>b.addEventListener("click",closeDropdowns));
+});
+document.addEventListener("click",e=>{if(!e.target.closest(".nav-item,.profile-wrap"))closeDropdowns();});
+window.addEventListener("scroll",closeDropdowns,{passive:true});
 document.querySelectorAll("[data-page]").forEach(b=>b.addEventListener("click",()=>PAGES[b.dataset.page]&&PAGES[b.dataset.page]()));
 document.querySelectorAll("[data-set]").forEach(b=>b.addEventListener("click",()=>{
  const k=b.dataset.set;
- if(k==="profile"||k==="stats")switchView("profile");else settingsPage(k);
+ if(k==="logout"){token=null;store.set("token",null);sessionStorage.removeItem("vc_token");
+  renderTop();switchView("play");toast("Abgemeldet. Du spielst als Gast weiter.");}
+ else if(k==="profile"||k==="stats")switchView("profile");else settingsPage(k);
 }));
 /* Statistiken wie Vorlage */
 function fmtDuration(sec){sec=Math.floor(sec||0);const d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);
@@ -247,12 +260,12 @@ applySettings(); renderTop();
 /* Registrieren / Anmelden wie Vorlage */
 function authPage(register){
  page(register?"Registrieren":"Anmelden",
-  "<div class='auth-wrap'><h1>"+(register?"Registrieren":"Anmelden")+"</h1><div id='authMsg'></div>"+
+  "<div class='auth-wrap'><div id='authMsg'></div>"+
   "<label>Benutzername</label><input type='text' id='auName' autocomplete='username' maxlength='24' placeholder='Benutzername'>"+
   (register?"<label>E-Mail</label><input type='email' id='auEmail' autocomplete='email' placeholder='E-Mail-Adresse'>":"")+
   "<label>Passwort</label><input type='password' id='auPass' autocomplete='"+(register?"new-password":"current-password")+"' placeholder='Passwort'>"+
-  (register?"<label style='display:flex;gap:8px;align-items:flex-start'><input type='checkbox' id='auRules' style='margin-top:4px'> Ich akzeptiere die Regeln: fair spielen, freundlich bleiben, keine Beleidigungen.</label>"
-   :"<label style='display:flex;gap:8px'><input type='checkbox' id='auRemember' checked> Angemeldet bleiben</label>")+
+  (register?"<label class='auth-check'><input type='checkbox' id='auRules'><span>Ich akzeptiere die Regeln: fair spielen, freundlich bleiben, keine Beleidigungen.</span></label>"
+   :"<label class='auth-check'><input type='checkbox' id='auRemember' checked><span>Angemeldet bleiben</span></label>")+
   "<button class='auth-blue' id='auSubmit'>"+(register?"Registrieren":"Anmelden")+"</button>"+
   "<div class='auth-links'>"+(register?"Schon ein Konto? <a href='#' id='auSwitch'>Anmelden</a>"
    :"Noch kein Konto? <a href='#' id='auSwitch'>Registrieren</a><br><a href='#' id='auForgot'>Passwort vergessen?</a>")+"</div></div>",
@@ -282,7 +295,7 @@ function authPage(register){
  });
 }
 function forgotPage(){
- page("Passwort vergessen","<div class='auth-wrap'><h1>Passwort vergessen</h1><div id='authMsg'></div>"+
+ page("Passwort vergessen","<div class='auth-wrap'><div id='authMsg'></div>"+
   "<label>Benutzername oder E-Mail</label><input type='text' id='fgName' placeholder='Benutzername oder E-Mail'>"+
   "<button class='auth-blue' id='fgSend'>Code anfordern</button>"+
   "<label>Code</label><input type='text' id='fgCode' placeholder='6-stelliger Code'>"+

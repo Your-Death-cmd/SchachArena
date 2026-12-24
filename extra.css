@@ -5,6 +5,7 @@
 .nav-item:hover>button,.nav-item:focus-within>button{color:#d64f00;background:#f7f6f5;box-shadow:inset 2px 0 #3692e7}
 .dropdown{display:none;position:absolute;top:100%;left:0;min-width:230px;background:#fff;border:1px solid #d9d9d9;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:80;padding:6px 0}
 .nav-item:hover .dropdown,.nav-item:focus-within .dropdown,.profile-wrap:hover .dropdown,.profile-wrap:focus-within .dropdown{display:block}
+.nav-item.dropdown-closed .dropdown,.profile-wrap.dropdown-closed .dropdown{display:none!important}
 .dropdown button{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;font-size:16px;color:#555;padding:11px 18px;cursor:pointer;white-space:nowrap}
 .dropdown button:hover{background:#f0efee;color:#d64f00}
 .profile-wrap{position:relative}
@@ -66,3 +67,6 @@ textarea{width:100%;min-height:130px;font:inherit;padding:10px;border:1px solid 
 .auth-error{background:#fdecea;border:1px solid #e5a09a;color:#a33;border-radius:6px;padding:11px;margin:12px 0}
 .auth-ok{background:#eef6e6;border:1px solid #b5d99a;color:#3d6b1f;border-radius:6px;padding:11px;margin:12px 0}
 .auth-links{margin-top:18px;line-height:1.9}
+.auth-wrap label.auth-check{display:flex;gap:10px;align-items:flex-start;margin:18px 0 4px;line-height:1.45;cursor:pointer}
+.auth-wrap label.auth-check input[type=checkbox]{flex:0 0 auto;width:18px;height:18px;margin:2px 0 0;padding:0}
+.auth-wrap label.auth-check span{flex:1}
