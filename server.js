@@ -121,7 +121,7 @@ function readBody(req) {
   });
 }
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
-const STATIC_OK = new Set(["index.html", "style.css", "extra.css", "app.js", "extra.js", "arena2.js", "arena2.css", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
+const STATIC_OK = new Set(["index.html", "style.css", "extra.css", "app.js", "extra.js", "arena2.js", "arena2.css", "icons.js", "icons.css", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
 function serveStatic(res, urlPath) {
   const file = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
   if (!STATIC_OK.has(file)) { res.writeHead(404); return res.end("Nicht gefunden"); }

@@ -1,0 +1,62 @@
+/* SchachArena Icons wie Vorlage: grau, flach, eigene SVG */
+.sa-icon{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.18em;fill:currentColor;color:#999;flex:none}
+.sa-menu-icon{width:17px;height:17px;margin-right:8px;color:#aaa}
+.nav-item>button .sa-menu-icon{margin-right:5px;color:#bbb}
+.dropdown button{display:flex;align-items:center}
+.dropdown button:hover .sa-icon,.nav-item:hover>button .sa-icon{color:#d64f00}
+.ha-icon .sa-icon{width:30px;height:30px;color:#999}
+#searchBtn .sa-icon{width:22px;height:22px;color:#777}
+.sa-mode-icon{width:38px;height:38px;color:#999}
+.mode-card:hover .sa-mode-icon{color:#629924}
+.sa-nav-icon{width:24px;height:24px}
+#bottomNav button.active .sa-icon{color:var(--accent,#d64f00)}
+.sa-btn-icon{width:18px;height:18px;margin-right:6px;color:#888}
+.sa-head-icon{width:30px;height:30px;margin-right:8px;color:#999}
+.sa-avatar-icon{width:30px;height:30px;color:#999}
+.cat-icon .sa-icon{width:34px;height:34px;color:#999}
+.cat-row.active .cat-icon .sa-icon{color:#d64f00}
+.profile-wrap .dropdown button .sa-icon{color:#999}
+.storm-hud .sa-icon{width:20px;height:20px}
+.mobile-menu-btn{display:none;background:none;border:0;font-size:28px;color:#666;cursor:pointer;padding:8px 4px;line-height:1}
+.mobile-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90}
+.mobile-drawer{position:fixed;top:0;left:0;bottom:0;width:min(86vw,340px);background:#f7f6f5;z-index:95;overflow-y:auto;box-shadow:4px 0 24px rgba(0,0,0,.3);padding-bottom:24px}
+.mobile-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid #ddd;font-size:24px;font-weight:300;color:#666}
+.mobile-head span{color:#d64f00;font-weight:600}
+.mobile-head button{background:none;border:0;font-size:24px;color:#777;cursor:pointer}
+.mobile-section{border-bottom:1px solid #e3e1df}
+.mobile-section-head{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;font:inherit;font-size:16px;letter-spacing:.6px;color:#555;padding:17px 16px;cursor:pointer;text-align:left}
+.mobile-section-head span{flex:1}
+.mobile-section-head i{font-style:normal;color:#aaa;font-size:22px}
+.mobile-sub{background:#fff}
+.mobile-link{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-top:1px solid #eee;font:inherit;font-size:16px;color:#555;padding:14px 16px 14px 28px;cursor:pointer;text-align:left}
+.mobile-link:hover,.mobile-section-head:hover{color:#d64f00;background:#fff}
+body.mobile-open{overflow:hidden}
+@media(max-width:900px){
+ .mobile-menu-btn{display:block}
+ #topNav{display:none!important}
+ #topbar{gap:6px;padding:0 8px;min-height:52px}
+ .logo{font-size:22px}
+ .top-actions{gap:6px}
+ .register-btn{padding:9px 10px;font-size:12px}
+ .auth-link{font-size:12px}
+ .search-input{width:110px}
+ main{padding:12px 10px 100px}
+ .home-action{font-size:16px;padding:16px 14px;gap:10px}
+ .tc-grid{gap:7px}.tc-btn{padding:20px 2px 16px}.tc-btn b{font-size:28px}.tc-btn span{font-size:14px}
+ .grid2{grid-template-columns:1fr 1fr}
+ .arena-profile{grid-template-columns:1fr}
+ .cat-list{display:grid;grid-template-columns:1fr 1fr}
+ .cat-row{padding:10px 8px;grid-template-columns:34px 1fr 14px;gap:4px}
+ .cat-icon .sa-icon{width:26px;height:26px}
+ .profile-main{padding:14px}.profile-info{grid-template-columns:1fr}
+ .profile-actions button{padding:9px 8px;font-size:14px}
+ .storm-hud{grid-template-columns:repeat(4,1fr);font-size:13px}
+ .board{max-width:100%}
+ .clock{min-width:78px;font-size:20px;padding:5px 8px}
+}
+@media(max-width:380px){
+ .logo{font-size:20px}.auth-link{display:none}
+ .register-btn{padding:8px;font-size:11px}
+ .cat-list{grid-template-columns:1fr}
+ .tc-btn b{font-size:25px}
+}

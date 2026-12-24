@@ -11,9 +11,11 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="extra.css">
 <link rel="stylesheet" href="arena2.css">
+<link rel="stylesheet" href="icons.css">
 </head>
 <body>
 <header id="topbar">
+  <button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Menü öffnen" aria-expanded="false">☰</button>
   <button class="logo" data-nav="play" aria-label="SchachArena Startseite">Schach<span>Arena</span></button>
   <nav id="topNav" aria-label="Hauptmenü">
     <div class="nav-item"><button data-nav="play">SPIELEN</button><div class="dropdown">
@@ -43,6 +45,8 @@
     <button id="topRegisterBtn" class="register-btn">REGISTRIEREN</button>
   </div>
 </header>
+<div id="mobileOverlay" class="mobile-overlay hidden"></div>
+<aside id="mobileDrawer" class="mobile-drawer hidden" aria-label="Mobil-Menü"></aside>
 
 <main>
   <!-- ===== Spielen (Start) ===== -->
@@ -254,6 +258,7 @@
 
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="icons.js"></script>
 <script src="extra.js"></script>
 <script src="arena2.js"></script>
 </body>

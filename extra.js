@@ -1,15 +1,15 @@
 "use strict";
 /* SchachArena Extra: Dropdowns, Seiten, Profil-Statistiken (eigenes Design) */
 const CATS=[
- {id:"ultrabullet",name:"Ultrabullet",icon:"➶",color:"#e74c3c"},
- {id:"bullet",name:"Bullet",icon:"➤",color:"#d64f00"},
- {id:"blitz",name:"Blitz",icon:"♨",color:"#f39c12"},
- {id:"rapid",name:"Schnellschach",icon:"♞",color:"#629924"},
- {id:"classical",name:"Klassisch",icon:"♜",color:"#3692e7"},
- {id:"correspondence",name:"Fernschach",icon:"✉",color:"#8e44ad"},
- {id:"puzzle",name:"Aufgaben",icon:"🧩",color:"#16a085"},
- {id:"storm",name:"Puzzle Storm",icon:"🌪",color:"#e67e22"},
- {id:"racer",name:"Puzzle Racer",icon:"🏎",color:"#c0392b"},
+ {id:"ultrabullet",name:"Ultrabullet",icon:saIcon("ultrabullet"),color:"#e74c3c"},
+ {id:"bullet",name:"Bullet",icon:saIcon("bullet"),color:"#d64f00"},
+ {id:"blitz",name:"Blitz",icon:saIcon("blitz"),color:"#f39c12"},
+ {id:"rapid",name:"Schnellschach",icon:saIcon("rapid"),color:"#629924"},
+ {id:"classical",name:"Klassisch",icon:saIcon("classical"),color:"#3692e7"},
+ {id:"correspondence",name:"Fernschach",icon:saIcon("correspondence"),color:"#8e44ad"},
+ {id:"puzzle",name:"Aufgaben",icon:saIcon("puzzle"),color:"#16a085"},
+ {id:"storm",name:"Puzzle Storm",icon:saIcon("storm"),color:"#e67e22"},
+ {id:"racer",name:"Puzzle Racer",icon:saIcon("racer"),color:"#c0392b"},
 ];
 let settings=store.get("settings",{piece:"classic",board:"brown",lang:"de",coords:true,sound:false,confirm:false});
 function migrate(){
