@@ -76,14 +76,14 @@ function persist() {
 
 function hashPassword(password, salt) { return crypto.scryptSync(password, salt, 64).toString("hex"); }
 function emptyCat() { return { elo: 800, wins: 0, losses: 0, draws: 0, games: 0 }; }
-function makeUser(name, password) {
+function makeUser(name, password, email) {
   const salt = crypto.randomBytes(16).toString("hex");
   return {
-    name, salt, hash: hashPassword(password, salt),
+    name, email: email || "", salt, hash: hashPassword(password, salt),
     elo: 800, puzzleElo: 800, wins: 0, losses: 0, draws: 0, games: 0,
     puzzlesSolved: 0, stormBest: 0, racerWins: 0, beaten: {},
     byCat: { bullet: emptyCat(), blitz: emptyCat(), rapid: emptyCat(), classical: emptyCat() },
-    eloHistory: [800], created: Date.now(),
+    eloHistory: [800], created: Date.now(), lastActive: Date.now(), playSeconds: 0, tournamentPoints: 0, recentGames: [], catHistory: {}, streakBest: 0,
   };
 }
 function checkPassword(user, password) {
@@ -96,7 +96,7 @@ function publicProfile(u) {
     name: u.name, elo: u.elo, puzzleElo: u.puzzleElo, wins: u.wins, losses: u.losses,
     draws: u.draws, games: u.games, puzzlesSolved: u.puzzlesSolved,
     stormBest: u.stormBest || 0, racerWins: u.racerWins || 0, beaten: u.beaten || {},
-    byCat: u.byCat || {}, eloHistory: u.eloHistory || [u.elo],
+    byCat: u.byCat || {}, eloHistory: u.eloHistory || [u.elo], created: u.created || Date.now(), lastActive: u.lastActive || Date.now(), playSeconds: u.playSeconds || 0, tournamentPoints: u.tournamentPoints || 0, recentGames: u.recentGames || [], catHistory: u.catHistory || {}, streakBest: u.streakBest || 0,
   };
 }
 function authUser(req) {
@@ -118,7 +118,7 @@ function readBody(req) {
   });
 }
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
-const STATIC_OK = new Set(["index.html", "style.css", "app.js", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
+const STATIC_OK = new Set(["index.html", "style.css", "extra.css", "app.js", "extra.js", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
 function serveStatic(res, urlPath) {
   const file = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
   if (!STATIC_OK.has(file)) { res.writeHead(404); return res.end("Nicht gefunden"); }
@@ -302,20 +302,46 @@ async function handleApi(req, res, urlPath, query) {
   if (req.method === "POST" && (urlPath === "/api/register" || urlPath === "/api/login")) {
     const body = await readBody(req);
     const name = String(body.name || "").trim().slice(0, 24);
+    const email = String(body.email || "").trim().toLowerCase().slice(0, 120);
     const password = String(body.password || "");
-    if (!name || password.length < 4) return sendJson(res, 400, { error: "Name und Passwort (mind. 4 Zeichen) nötig." });
-    const key = name.toLowerCase();
+    if (!name || password.length < 4) return sendJson(res, 400, { error: "Benutzername und Passwort (mind. 4 Zeichen) nötig." });
+    let key = name.toLowerCase();
     if (urlPath === "/api/register") {
-      if (state.users[key]) return sendJson(res, 409, { error: "Name ist schon vergeben." });
-      state.users[key] = makeUser(name, password);
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return sendJson(res, 400, { error: "Bitte eine gültige E-Mail-Adresse eingeben." });
+      if (state.users[key]) return sendJson(res, 409, { error: "Benutzername ist schon vergeben." });
+      if (Object.values(state.users).some((u) => (u.email || "") === email)) return sendJson(res, 409, { error: "E-Mail ist schon registriert." });
+      state.users[key] = makeUser(name, password, email);
     } else {
-      const u = state.users[key];
-      if (!u || !checkPassword(u, password)) return sendJson(res, 401, { error: "Name oder Passwort falsch." });
+      let u = state.users[key];
+      if (!u) { const found = Object.entries(state.users).find(([, x]) => (x.email || "") === name.toLowerCase()); if (found) { key = found[0]; u = found[1]; } }
+      if (!u || !checkPassword(u, password)) return sendJson(res, 401, { error: "Benutzername/E-Mail oder Passwort falsch." });
     }
     const token = crypto.randomBytes(24).toString("hex");
     state.sessions[token] = key;
     persist();
     return sendJson(res, 200, { token, profile: publicProfile(state.users[key]) });
+  }
+  if (req.method === "POST" && urlPath === "/api/forgot") {
+    const body = await readBody(req);
+    const id = String(body.name || "").trim().toLowerCase();
+    const found = Object.entries(state.users).find(([k, u]) => k === id || (u.email || "") === id);
+    if (!found || !found[1].email) return sendJson(res, 404, { error: "Kein Konto mit diesem Benutzernamen / dieser E-Mail gefunden." });
+    const code = String(crypto.randomInt(100000, 1000000));
+    found[1].resetCode = hashPassword(code, found[1].salt); found[1].resetUntil = Date.now() + 15 * 60 * 1000; persist();
+    return sendJson(res, 200, { code, message: "Dein Code zum Zurücksetzen (15 Minuten gültig): " + code });
+  }
+  if (req.method === "POST" && urlPath === "/api/reset") {
+    const body = await readBody(req);
+    const id = String(body.name || "").trim().toLowerCase(), code = String(body.code || ""), password = String(body.password || "");
+    const found = Object.entries(state.users).find(([k, u]) => k === id || (u.email || "") === id);
+    if (!found) return sendJson(res, 404, { error: "Konto nicht gefunden." });
+    const u = found[1];
+    if (password.length < 4) return sendJson(res, 400, { error: "Neues Passwort braucht mind. 4 Zeichen." });
+    if (!u.resetCode || Date.now() > (u.resetUntil || 0) || hashPassword(code, u.salt) !== u.resetCode)
+      return sendJson(res, 401, { error: "Code falsch oder abgelaufen." });
+    u.salt = crypto.randomBytes(16).toString("hex"); u.hash = hashPassword(password, u.salt);
+    delete u.resetCode; delete u.resetUntil; persist();
+    return sendJson(res, 200, { message: "Passwort geändert. Du kannst dich jetzt anmelden." });
   }
   if (req.method === "GET" && urlPath === "/api/profile") {
     const u = authUser(req);
@@ -338,7 +364,7 @@ async function handleApi(req, res, urlPath, query) {
     if (body.beaten && typeof body.beaten === "object") u.beaten = body.beaten;
     if (body.byCat && typeof body.byCat === "object") {
       u.byCat = u.byCat || {};
-      for (const cat of ["bullet", "blitz", "rapid", "classical"]) {
+      for (const cat of ["ultrabullet","bullet","blitz","rapid","classical","correspondence","puzzle","storm","racer"]) {
         const c = body.byCat[cat];
         if (c && typeof c === "object") u.byCat[cat] = {
           elo: clampInt(c.elo, 100, 3500, 800), wins: clampInt(c.wins, 0, 100000, 0),
@@ -347,6 +373,12 @@ async function handleApi(req, res, urlPath, query) {
         };
       }
     }
+    u.playSeconds = clampInt(body.playSeconds, 0, 100000000, u.playSeconds || 0);
+    u.tournamentPoints = clampInt(body.tournamentPoints, 0, 100000, u.tournamentPoints || 0);
+    u.streakBest = clampInt(body.streakBest, 0, 100000, u.streakBest || 0);
+    u.lastActive = Date.now();
+    if (Array.isArray(body.recentGames)) u.recentGames = body.recentGames.slice(-30);
+    if (body.catHistory && typeof body.catHistory === "object") u.catHistory = body.catHistory;
     if (Array.isArray(body.eloHistory))
       u.eloHistory = body.eloHistory.slice(-60).map((v) => clampInt(v, 100, 3500, 800));
     persist();

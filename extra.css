@@ -1,0 +1,68 @@
+/* SchachArena Dropdowns + Profil wie Vorlage */
+#topNav{overflow:visible}
+.nav-item{position:relative}
+.nav-item>button{background:none;border:0;font:inherit;font-size:14px;letter-spacing:.4px;color:#666;padding:18px 10px;cursor:pointer;white-space:nowrap}
+.nav-item:hover>button,.nav-item:focus-within>button{color:#d64f00;background:#f7f6f5;box-shadow:inset 2px 0 #3692e7}
+.dropdown{display:none;position:absolute;top:100%;left:0;min-width:230px;background:#fff;border:1px solid #d9d9d9;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:80;padding:6px 0}
+.nav-item:hover .dropdown,.nav-item:focus-within .dropdown,.profile-wrap:hover .dropdown,.profile-wrap:focus-within .dropdown{display:block}
+.dropdown button{display:block;width:100%;text-align:left;background:none;border:0;font:inherit;font-size:16px;color:#555;padding:11px 18px;cursor:pointer;white-space:nowrap}
+.dropdown button:hover{background:#f0efee;color:#d64f00}
+.profile-wrap{position:relative}
+.top-profile{background:none;border:0;font:inherit;cursor:pointer;padding:16px 4px}
+.profile-wrap .dropdown{left:auto;right:0;min-width:210px}
+#view-page{max-width:980px}
+.page-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.page-card{background:#f7f6f5;border:1px solid #d9d9d9;border-radius:8px;padding:16px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.page-card button{margin-top:8px}
+textarea{width:100%;min-height:130px;font:inherit;padding:10px;border:1px solid #c9c9c9;border-radius:6px}
+.editor-tools{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.editor-tools button{font-size:28px;padding:4px 10px;background:#fff;border:1px solid #c9c9c9;border-radius:6px;cursor:pointer}
+.editor-tools button.active{outline:2px solid #d64f00}
+.coord-game{text-align:center;font-size:34px;font-weight:700;margin:12px}
+.forum-post{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px;margin:10px 0}
+.settings-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #ddd}
+.swatch{width:54px;height:34px;border-radius:6px;border:1px solid #aaa;cursor:pointer}
+.swatch.active{outline:3px solid #d64f00}
+/* Profil-Statistiken */
+#view-profile{max-width:1120px}
+.lichess-profile{display:grid;grid-template-columns:300px 1fr;gap:0;background:#f7f6f5;border:1px solid #d9d9d9;box-shadow:0 2px 8px rgba(0,0,0,.1);overflow:hidden}
+.cat-list{background:#e9e8e6;padding:8px 0}
+.cat-row{display:grid;grid-template-columns:42px 1fr 18px;gap:8px;align-items:center;padding:13px 16px;color:#777;cursor:pointer;border:0;background:none;width:100%;text-align:left;font:inherit}
+.cat-row:hover,.cat-row.active{background:#f7f6f5;color:#333}
+.cat-icon{font-size:30px;text-align:center;color:#999}
+.cat-name{font-size:14px;letter-spacing:1px;text-transform:uppercase}
+.cat-rating{font-size:20px;font-weight:700;color:#555}
+.cat-rating .prov{font-size:15px;color:#999}
+.cat-games{font-size:14px;color:#888;margin-left:5px;font-weight:400}
+.delta.up{color:#629924;font-size:15px}.delta.down{color:#c33;font-size:15px}
+.profile-main{padding:22px 26px;min-width:0}
+.profile-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.online-dot{width:24px;height:24px;border:3px solid #bbb;border-radius:50%;display:inline-block}
+.online-dot.on{border-color:#629924;background:#629924}
+.profile-username{font-size:34px;font-weight:600;color:#333}
+.profile-actions{display:flex;flex-wrap:wrap;margin:18px 0}
+.profile-actions button{background:linear-gradient(#fff,#eee);border:1px solid #ccc;padding:10px 16px;font:inherit;color:#555;cursor:pointer}
+.profile-actions button:first-child{border-radius:6px 0 0 6px}.profile-actions button:last-child{border-radius:0 6px 6px 0}
+.profile-meta{line-height:1.9;color:#555}
+.profile-tabs{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:24px;border-top:1px solid #ddd}
+.profile-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:14px;font:inherit;font-size:17px;color:#777;cursor:pointer}
+.profile-tabs button.active{background:#fff;color:#333;border-bottom-color:#d64f00}
+.activity{padding:18px 8px}
+.activity-day{color:#bf811d;font-weight:700;font-size:19px;margin:10px 0}
+.activity-item{border-left:3px solid #ddd;padding:8px 0 8px 22px;margin-left:18px;position:relative;line-height:1.6}
+.activity-item:before{content:"♞";position:absolute;left:-17px;top:4px;width:32px;height:32px;border-radius:50%;background:#bf811d;color:#fff;display:flex;align-items:center;justify-content:center}
+.win{color:#629924}.loss{color:#c33}.draw{color:#888}
+.chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:8px 0}
+.chart-legend i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:5px}
+@media(max-width:760px){.lichess-profile{grid-template-columns:1fr}.cat-list{display:grid;grid-template-columns:1fr 1fr}.profile-main{padding:16px}.profile-username{font-size:27px}}
+@media(max-width:900px){#topNav{display:flex}.nav-item>button{padding:18px 6px;font-size:12px}}
+@media(max-width:640px){#topNav{display:none}}
+.auth-wrap{max-width:460px;margin:30px auto;background:#f7f6f5;border:1px solid #d9d9d9;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:28px}
+.auth-wrap h1{font-size:30px;font-weight:400;margin:0 0 22px}
+.auth-wrap label{display:block;margin:14px 0 5px;color:#555}
+.auth-wrap input[type=text],.auth-wrap input[type=email],.auth-wrap input[type=password]{width:100%;padding:12px;font-size:16px}
+.auth-blue{display:block;width:100%;background:#3692e7;color:#fff;border:0;border-radius:5px;padding:14px;font-size:17px;font-weight:700;cursor:pointer;margin-top:20px;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+.auth-blue:hover{background:#2b7fca}
+.auth-error{background:#fdecea;border:1px solid #e5a09a;color:#a33;border-radius:6px;padding:11px;margin:12px 0}
+.auth-ok{background:#eef6e6;border:1px solid #b5d99a;color:#3d6b1f;border-radius:6px;padding:11px;margin:12px 0}
+.auth-links{margin-top:18px;line-height:1.9}

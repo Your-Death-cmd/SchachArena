@@ -9,22 +9,34 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="extra.css">
 </head>
 <body>
 <header id="topbar">
   <button class="logo" data-nav="play" aria-label="SchachArena Startseite">Schach<span>Arena</span></button>
   <nav id="topNav" aria-label="Hauptmenü">
-    <button data-nav="play">SPIELEN</button>
-    <button data-nav="puzzles">AUFGABEN</button>
-    <button data-nav="bots">LERNEN</button>
-    <button data-nav="lobby">ZUSCHAUEN</button>
-    <button data-nav="profile">GEMEINSCHAFT</button>
-    <button data-nav="storm">WERKZEUGE</button>
+    <div class="nav-item"><button data-nav="play">SPIELEN</button><div class="dropdown">
+      <button data-nav="play">Neue Partie erstellen</button><button data-page="zuschauen">Lobby / Zuschauen</button><button data-nav="bots">Gegen den Computer</button></div></div>
+    <div class="nav-item"><button data-page="aufgaben">AUFGABEN</button><div class="dropdown">
+      <button data-page="aufgaben">Aufgaben</button><button data-page="themen">Aufgabenthemen</button><button data-page="uebersicht">Aufgabenübersicht</button>
+      <button data-page="streak">Puzzle Streak</button><button data-page="storm">Puzzle Storm</button><button data-page="racer">Puzzle Racer</button></div></div>
+    <div class="nav-item"><button data-page="grundlagen">LERNEN</button><div class="dropdown">
+      <button data-page="grundlagen">Grundlagen</button><button data-page="trainieren">Trainieren</button><button data-page="koordinaten">Koordinaten</button>
+      <button data-page="studien">Studien</button><button data-page="trainer">Trainer</button></div></div>
+    <div class="nav-item"><button data-page="zuschauen">ZUSCHAUEN</button><div class="dropdown">
+      <button data-page="zuschauen">Laufende Partien</button><button data-page="spieler">Spieler</button></div></div>
+    <div class="nav-item"><button data-page="spieler">GEMEINSCHAFT</button><div class="dropdown">
+      <button data-page="spieler">Spieler</button><button data-page="teams">Teams</button><button data-page="forum">Forum</button><button data-page="blog">Blog</button></div></div>
+    <div class="nav-item"><button data-page="analyse">WERKZEUGE</button><div class="dropdown">
+      <button data-page="analyse">Analysebrett</button><button data-page="eroeffnungen">Eröffnungen</button><button data-page="aufbauen">Stellung aufbauen</button>
+      <button data-page="importieren">Partie importieren</button><button data-page="suche">Erweiterte Suche</button></div></div>
   </nav>
   <div class="top-actions">
     <button id="searchBtn" class="icon-btn" aria-label="Suchen" title="Suchen">⌕</button>
     <input id="searchInput" class="search-input hidden" placeholder="Bot, Puzzle, Storm …" aria-label="Suche">
-    <div id="topProfile" class="top-profile hidden"></div>
+    <div class="profile-wrap"><button id="topProfile" class="top-profile hidden"></button><div class="dropdown">
+      <button data-set="piece">Figurenstil</button><button data-set="board">Brett</button><button data-set="profile">Profil</button>
+      <button data-set="lang">Sprache</button><button data-set="settings">Einstellungen</button><button data-set="stats">Statistiken</button></div></div>
     <button id="topLoginBtn" class="auth-link">ANMELDEN</button>
     <button id="topRegisterBtn" class="register-btn">REGISTRIEREN</button>
   </div>
@@ -217,6 +229,8 @@
     </div>
   </section>
 
+  <section id="view-page" class="view hidden"><h1 id="pageTitle"></h1><div id="pageContent"></div></section>
+
   <footer>
     <p>♞ SchachArena von <b>vincent.code</b> · Schach-Engine: eigene Engine + Stockfish (Open Source, GPL) · Keine Werbung, kein Tracking.</p>
     <p><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutzerklärung</a></p>
@@ -242,5 +256,6 @@
 
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="extra.js"></script>
 </body>
 </html>
