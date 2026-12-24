@@ -942,7 +942,7 @@ function renderProfile() {
     "</div>" +
     "<div class='card'><h2>⏱ Elo nach Spielzeit</h2><table class='stats'>" +
     "<tr><th>Modus</th><th>Elo</th><th>Partien</th><th>Bilanz</th></tr>" + catRows + "</table></div>";
-  $("eloChart").innerHTML = eloChartSvg(p.eloHistory);
+  if ($("eloChart")) $("eloChart").innerHTML = eloChartSvg(p.eloHistory);
   $("authInfo").textContent = token
     ? "Angemeldet als " + p.name + " – Statistiken werden auf dem Server gespeichert."
     : "Mit Konto werden Elo und Statistiken auf dem Server gespeichert und du erscheinst in der Rangliste. Ohne Konto geht alles auch als Gast.";

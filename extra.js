@@ -218,13 +218,13 @@ renderProfile=function(){
   "<p><b>"+(p.tournamentPoints||0)+"</b><br><span class='sub'>Turnierpunkte</span></p>"+
   "<div class='profile-actions'><button id='pfWatch'>📺 Zuschauen</button><button id='pfChallenge'>⚔ Zu einer Partie herausfordern</button>"+
   "<button id='pfOpenings'>📖 Eröffnungsdatenbank</button><button id='pfMore'>Mehr ▾</button></div>"+
-  "<div class='profile-meta'>Mitglied seit "+created+"<br>Zuletzt aktiv "+last+"<br>Gesamte Spielzeit: "+fmtDuration(p.playSeconds)+
+  "<div class='profile-info'><div class='profile-meta'>Mitglied seit "+created+"<br>Zuletzt aktiv "+last+"<br>Gesamte Spielzeit: "+fmtDuration(p.playSeconds)+
   "<br>Puzzle-Wertung "+p.puzzleElo+" · Storm-Rekord "+(p.stormBest||0)+" · Streak-Rekord "+p.streakBest+"</div>"+
+  "<div class='profile-chart'>"+multiChart()+"</div></div>"+
   "<div class='profile-tabs'><button data-ptab='verlauf' class='"+(profileTab==="verlauf"?"active":"")+"'>Verlauf</button>"+
   "<button data-ptab='partien' class='"+(profileTab==="partien"?"active":"")+"'>"+totalGames+" Partien</button></div>"+
-  "<div class='activity'>"+(profileTab==="verlauf"?multiChart()+"<div class='activity-day'>Aktivität</div>"+gamesHtml:gamesHtml)+"</div>"+
+  "<div class='activity'>"+(profileTab==="verlauf"?"<div class='activity-day'>Aktivität</div>"+gamesHtml:gamesHtml)+"</div>"+
   "</div></div>";
- $("eloChart").innerHTML=multiChart();
  document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{activeCat=b.dataset.cat;renderProfile();});
  document.querySelectorAll("[data-ptab]").forEach(b=>b.onclick=()=>{profileTab=b.dataset.ptab;renderProfile();});
  $("pfWatch").onclick=()=>PAGES.zuschauen();

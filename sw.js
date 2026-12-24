@@ -1,5 +1,5 @@
 /* SchachArena Service Worker – App offline verfügbar, API immer frisch */
-const CACHE = "schacharena-v5";
+const CACHE = "schacharena-v6";
 const ASSETS = ["./", "index.html", "style.css", "extra.css", "app.js", "extra.js", "engine.js", "manifest.json", "icon.svg", "datenschutz.html", "impressum.html"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
