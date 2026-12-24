@@ -79,7 +79,7 @@ $("searchInput").addEventListener("keydown", (e) => {
   if (q.includes("storm")) return switchView("storm");
   if (q.includes("racer") || q.includes("rennen")) return switchView("racer");
   if (q.includes("puzzle") || q.includes("aufgabe") || q.includes("rätsel")) return switchView("puzzles");
-  if (q.includes("rang") || q.includes("statistik") || q.includes("profil") || q.includes("gemeinschaft")) return switchView("profile");
+  if (q.includes("profil")) return switchView("profile");
   if (q.includes("lobby") || q.includes("zuschauen")) { switchView("play"); return switchTab("lobby"); }
   if (q.includes("fern")) { switchView("play"); return switchTab("correspondence"); }
   switchView("play");
@@ -997,20 +997,13 @@ $("logoutBtn").onclick = () => {
   renderProfile();
   toast("Abgemeldet. Du spielst als Gast weiter.");
 };
-async function loadSiteStats() {
+async function loadHomeNumbers() {
   try {
     const r = await fetch("/api/stats");
     const d = await r.json();
     $("homePlayers").textContent = Number(d.players || 0).toLocaleString("de-DE");
     $("homeGames").textContent = Number(d.runningGames || 0).toLocaleString("de-DE");
-    $("siteStats").innerHTML =
-      "<div><b>" + d.players + "</b><span>Spieler mit Konto</span></div>" +
-      "<div><b>" + d.games + "</b><span>Partien gespielt</span></div>" +
-      "<div><b>" + d.puzzles + "</b><span>Puzzles gelöst</span></div>" +
-      "<div><b>" + (d.runningGames || 0) + "</b><span>laufende Partien</span></div>";
-  } catch (e) {
-    $("siteStats").innerHTML = "<span>Statistiken gerade nicht erreichbar.</span>";
-  }
+  } catch (e) { /* Zahlen bleiben auf – */ }
 }
 
 /* ---------- Start ---------- */
@@ -1018,7 +1011,7 @@ renderTcGrid();
 renderBots();
 renderTop();
 renderPuzzleHome();
-loadSiteStats();
+loadHomeNumbers();
 renderBoard($("stormBoard"), startState(), {});
 renderBoard($("racerBoard"), startState(), {});
 drawRace();

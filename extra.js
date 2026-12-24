@@ -55,7 +55,7 @@ const PAGES={
   page("Aufgabenthemen",cards(th.map(t=>[t,PUZZLES.filter(p=>puzzleTheme(p)===t).length+" Aufgaben"])),
    ()=>bindCards(th.map(t=>()=>{const list=PUZZLES.filter(p=>puzzleTheme(p)===t);
     page("Thema: "+t,cards(list.map(p=>[p.title,"Rating "+p.rating])),()=>bindCards(list.map(p=>()=>openPuzzle(p))));})));},
- uebersicht:()=>page("Aufgabenübersicht","<div class='card'><p>Puzzle-Wertung: <b>"+profile.puzzleElo+(profile.puzzlesSolved<10?"?":"")+"</b></p><p>Gelöst: "+profile.puzzlesSolved+" · Storm-Rekord: "+(profile.stormBest||0)+" · Streak-Rekord: "+profile.streakBest+"</p><div class='row'><button class='btn' id='ovP'>Aufgaben</button><button class='btn' id='ovS'>Storm</button><button class='btn' id='ovR'>Racer</button><button class='btn' id='ovSt'>Streak</button></div></div>",
+ uebersicht:()=>page("Aufgabenübersicht","<div class='card'><p class='sub'>Wähle einen Modus:</p><div class='row'><button class='btn' id='ovP'>Aufgaben</button><button class='btn' id='ovS'>Storm</button><button class='btn' id='ovR'>Racer</button><button class='btn' id='ovSt'>Streak</button></div></div>",
   ()=>{$("ovP").onclick=()=>switchView("puzzles");$("ovS").onclick=()=>switchView("storm");$("ovR").onclick=()=>switchView("racer");$("ovSt").onclick=()=>PAGES.streak();}),
  streak:()=>{let n=0,q=shuffledPuzzles().sort((a,b)=>a.rating-b.rating),idx=0;
   page("Puzzle Streak","<p class='sub'>Löse Aufgaben hintereinander – ein Fehler beendet die Serie!</p><div class='storm-hud'><div>🔥 Serie <b id='stN'>0</b></div><div>🏆 Rekord <b>"+profile.streakBest+"</b></div></div><div id='stBoard' class='board'></div><div id='stMsg' class='game-status'></div><button class='big-btn' id='stStart'>Streak starten</button>");
