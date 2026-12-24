@@ -1,0 +1,190 @@
+/* SchachArena Spielseite (arena2) – helles eigenes Design, 3 Spalten.
+   Wird NACH extra.css geladen. Klassen/IDs mit arena-Präfix, bestehende
+   IDs (board, moveList, Uhren, Buttons) werden nur neu angeordnet. */
+
+/* ===== Grundlayout: Chat | Brett | Züge/Uhren/Aktionen ===== */
+#view-game.arena2{
+  max-width:1260px;
+  display:grid;
+  grid-template-columns:300px minmax(0,640px) 340px;
+  grid-template-areas:"chat center side";
+  gap:16px;
+  align-items:start;
+  justify-content:center;
+}
+#view-game.arena2.hidden{display:none!important}
+.arena-left{grid-area:chat}
+.arena-center{grid-area:center;min-width:0}
+.arena-right{grid-area:side}
+.arena-panel{
+  background:var(--panel,#f7f6f5);
+  border:1px solid var(--border,#d9d9d9);
+  border-radius:8px;
+  box-shadow:0 2px 8px rgba(0,0,0,.1);
+  padding:12px;
+  position:sticky;
+  top:72px;
+}
+.arena-panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:8px;border-bottom:1px solid var(--border,#d9d9d9);margin-bottom:8px;
+}
+.arena-panel-title{font-weight:700;color:#333;letter-spacing:.3px}
+.arena-spectators{color:var(--muted,#787878);font-size:13px;white-space:nowrap}
+.arena-meta{color:var(--muted,#787878);font-size:13px;margin-bottom:10px;line-height:1.45}
+.arena-side-hint{color:var(--muted,#787878);font-size:12.5px;line-height:1.5;margin:12px 2px 2px}
+
+/* ===== Mitte: Spielerleisten, Brett, Status ===== */
+.arena-center .player-bar{margin:4px 0}
+.arena-center .arena-board-wrap{justify-content:center}
+.arena-center .board{max-width:min(640px,100%);margin:6px 0}
+.arena-center .piece{font-size:clamp(30px,5.4vw,58px)}
+.arena-spectator-bar{
+  background:#eef3fb;border:1px solid #bcd3f2;color:#2b5ea7;border-radius:8px;
+  padding:9px 12px;margin-bottom:8px;font-weight:600;text-align:center;
+}
+.arena-preview-bar{
+  display:flex;align-items:center;gap:10px;justify-content:space-between;
+  background:#fdf3e0;border:1px solid #ecd3a3;color:#7a5a12;border-radius:8px;
+  padding:9px 12px;margin-top:10px;font-size:14.5px;
+}
+.arena-preview-bar.hidden{display:none!important}
+.arena-preview-live{flex:none;font-weight:700;color:var(--green,#629924);border-color:var(--green,#629924)}
+
+/* ===== Links: Chat ===== */
+.arena-chat-messages{
+  display:flex;flex-direction:column;gap:7px;
+  height:min(52vh,520px);min-height:250px;overflow-y:auto;
+  background:#fff;border:1px solid var(--border,#d9d9d9);border-radius:8px;
+  padding:10px;scrollbar-width:thin;
+}
+.arena-chat-empty{color:var(--muted,#787878);text-align:center;margin:auto 6px;line-height:1.5}
+.arena-chat-system{
+  align-self:center;text-align:center;color:var(--muted,#787878);
+  font-size:12.5px;font-style:italic;line-height:1.45;max-width:96%;
+  word-break:break-word;
+}
+.arena-chat-msg{
+  max-width:88%;padding:7px 10px;border-radius:12px;line-height:1.4;
+  word-break:break-word;font-size:14.5px;
+}
+.arena-chat-name{display:block;font-size:12px;color:var(--muted,#787878);margin-bottom:1px}
+.arena-chat-me{align-self:flex-end;background:#e3f0d2;border:1px solid #c4ddab;border-bottom-right-radius:4px}
+.arena-chat-opp,.arena-chat-bot{align-self:flex-start;background:#f0efee;border:1px solid #ddd;border-bottom-left-radius:4px}
+.arena-chat-typing{color:var(--muted,#787878);font-size:13px;font-style:italic;padding:6px 2px 0}
+.arena-quick-chat{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.arena-quick-btn{
+  background:#fff;border:1px solid #c9c9c9;border-radius:20px;color:#555;
+  font:inherit;font-size:13.5px;padding:7px 12px;cursor:pointer;
+  box-shadow:0 1px 3px rgba(0,0,0,.08);
+}
+.arena-quick-btn:hover:not(:disabled){color:var(--accent,#d64f00);border-color:var(--accent,#d64f00)}
+.arena-quick-btn:disabled,.arena-chat-send:disabled{opacity:.45;cursor:default}
+.arena-chat-form{display:flex;gap:7px}
+.arena-chat-form input{flex:1;min-width:0;padding:10px}
+.arena-chat-send{flex:none;padding:10px 15px;color:var(--accent2,#3692e7);font-weight:700}
+
+/* ===== Rechts: große Uhren ===== */
+.arena-clock-box{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.arena-clock-label{
+  color:var(--muted,#787878);font-weight:600;font-size:14.5px;min-width:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.arena-big-clock{
+  font-size:40px;font-weight:700;line-height:1.15;padding:6px 16px;min-width:150px;
+  border-radius:8px;background:#fff;border:2px solid var(--border,#d9d9d9);color:#555;
+  font-variant-numeric:tabular-nums;text-align:center;flex:none;
+}
+.arena-big-clock.active{background:#333;border-color:#333;color:#fff}
+.arena-big-clock.low{background:var(--danger,#c33);border-color:var(--danger,#c33);color:#fff;animation:arena-pulse 1s infinite}
+@keyframes arena-pulse{50%{filter:brightness(1.25)}}
+
+/* ===== Rechts: Zugliste als Tabelle + Navigation ===== */
+.arena-move-box{
+  background:#fff;border:1px solid var(--border,#d9d9d9);border-radius:8px;
+  padding:10px;margin:12px 0;
+}
+.arena-move-count{color:var(--muted,#787878);font-size:13px}
+.arena-move-list{
+  display:block;max-height:300px;overflow-y:auto;scrollbar-width:thin;
+  font-variant-numeric:tabular-nums;
+}
+.arena-no-moves{color:var(--muted,#787878);text-align:center;margin:16px 4px}
+.arena-move-table{width:100%;border-collapse:collapse}
+.arena-move-table td{padding:1px 2px;vertical-align:middle}
+.arena-move-table tr:nth-child(even){background:#f7f6f5}
+.arena-move-num{width:44px;color:var(--muted,#787878);font-weight:600;padding-left:8px!important}
+.arena-move{
+  display:block;width:100%;text-align:left;background:none;border:0;border-radius:5px;
+  font:inherit;font-size:16px;color:#444;padding:6px 9px;cursor:pointer;
+}
+.arena-move:hover{background:#f0efee;color:var(--accent,#d64f00)}
+.arena-move.active{background:var(--accent,#d64f00);color:#fff;font-weight:700}
+.arena-nav{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:10px}
+.arena-nav-btn{padding:9px 2px;font-size:15px}
+.arena-live-btn{font-weight:700;color:var(--green,#629924)}
+.arena-live-btn.arena-live-alert{border-color:var(--green,#629924);animation:arena-pulse 1.2s infinite}
+
+/* ===== Rechts: Aktionen ===== */
+.arena-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.arena-actions .btn{padding:11px 8px;font-size:15px}
+.arena-actions .btn:disabled{opacity:.45;cursor:default;transform:none}
+.arena-rematch-btn{font-weight:700}
+.arena-rematch-btn.arena-rematch-ready{
+  background:linear-gradient(180deg,#7fb539,var(--green,#629924));
+  border-color:var(--green,#629924);color:#fff;
+  box-shadow:0 3px 10px rgba(98,153,36,.4);
+}
+.arena-right .analysis{margin:12px 0 0}
+.arena2 button:focus-visible,.arena2 input:focus-visible{
+  outline:3px solid rgba(54,146,231,.55);outline-offset:1px;
+}
+
+/* ===== Zen-Modus: nur das Brett ===== */
+#view-game.arena2.arena-zen{
+  grid-template-columns:minmax(0,760px);
+  grid-template-areas:"center";
+}
+#view-game.arena-zen .arena-left,
+#view-game.arena-zen .arena-right{display:none!important}
+#view-game.arena-zen .board{max-width:min(760px,100%,92vmin)}
+body.arena-zen-on #topbar,
+body.arena-zen-on #bottomNav,
+body.arena-zen-on footer{display:none!important}
+body.arena-zen-on main{padding-top:10px}
+.arena-zen-exit{
+  position:fixed;right:16px;bottom:16px;z-index:70;font-weight:700;
+  box-shadow:0 4px 16px rgba(0,0,0,.3);
+}
+
+/* ===== Responsiv: Handy stapeln (Brett zuerst, dann Seite, dann Chat) ===== */
+@media (max-width:1120px){
+  #view-game.arena2{grid-template-columns:260px minmax(0,1fr) 300px;gap:12px}
+  .arena-big-clock{font-size:34px;min-width:128px}
+}
+@media (max-width:900px){
+  #view-game.arena2{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"center" "side" "chat";
+  }
+  .arena-panel{position:static}
+  .arena-center .board{max-width:100%}
+  .arena-center .piece{font-size:clamp(30px,10.5vw,58px)}
+  .arena-chat-messages{height:300px;min-height:200px}
+  .arena-move-list{max-height:220px}
+}
+@media (max-width:640px){
+  .arena-panel{padding:10px}
+  .arena-big-clock{font-size:31px;min-width:118px;padding:5px 12px}
+  .arena-actions .btn{font-size:14px;padding:11px 5px}
+  .arena-nav-btn{font-size:14px}
+  .arena-preview-bar{flex-direction:column;align-items:stretch;text-align:center}
+  .arena-zen-exit{right:10px;bottom:10px}
+}
+@media (prefers-reduced-motion:reduce){
+  .arena-big-clock.low,.arena-live-btn.arena-live-alert{animation:none}
+}
+.home-extra{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.home-extra .card{margin:0}
+.tournament-card{display:flex;gap:14px;align-items:start}
+@media(max-width:900px){.home-extra{grid-template-columns:1fr}}

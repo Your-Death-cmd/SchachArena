@@ -213,7 +213,7 @@ renderProfile=function(){
   "<div class='activity-item'><b>"+new Date(g.at).toLocaleDateString("de-DE")+"</b> · "+esc(g.cat)+" vs "+esc(g.opp)+" ("+g.oppElo+")<br>"+
   "<span class='"+(g.score===1?"win":g.score===0?"loss":"draw")+"'>"+(g.score===1?"Sieg":g.score===0?"Niederlage":"Remis")+"</span> · "+esc(g.result)+" · Wertung "+(g.delta>=0?"+":"")+g.delta+"</div>").join("")
   :"<p class='sub'>Noch keine Partien. Spiele deine erste Partie!</p>";
- $("profileBox").innerHTML="<div class='lichess-profile'><aside class='cat-list'>"+catRows+"</aside><div class='profile-main'>"+
+ $("profileBox").innerHTML="<div class='arena-profile'><aside class='cat-list'>"+catRows+"</aside><div class='profile-main'>"+
   "<div class='profile-head'><span class='online-dot "+(token?"on":"")+"'></span><span class='profile-username'>"+esc(p.name)+"</span></div>"+
   "<p><b>"+(p.tournamentPoints||0)+"</b><br><span class='sub'>Turnierpunkte</span></p>"+
   "<div class='profile-actions'><button id='pfWatch'>📺 Zuschauen</button><button id='pfChallenge'>⚔ Zu einer Partie herausfordern</button>"+
@@ -315,3 +315,128 @@ function forgotPage(){
 if(!token){const st=sessionStorage.getItem("vc_token");if(st){token=st;renderTop();}}
 $("topLoginBtn").onclick=()=>authPage(false);
 $("topRegisterBtn").onclick=()=>authPage(true);
+
+/* ===== Arena-Erweiterung: Turniere, Zuschauen, Studien, Lobby ===== */
+async function apiJson(url,opts){const r=await fetch(url,opts);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Fehler");return d;}
+PAGES.turniere=async()=>{
+ page("Turniere","<p class='sub'>Arena-Turniere: Spiele Partien, sammle Punkte (Sieg 2, Remis 1, Serie gibt Bonus). Wer am Ende oben steht, gewinnt!</p>"+
+ "<div class='card'><h3>Turnier erstellen</h3><div class='row'><input id='tnName' placeholder='Turniername' value='Blitz-Arena'>"+
+ "<select id='tnTc'><option>3+2</option><option>5+3</option><option>1+0</option><option>10+5</option></select>"+
+ "<select id='tnMin'><option value='30'>30 Minuten</option><option value='60'>1 Stunde</option><option value='120'>2 Stunden</option></select>"+
+ "<button class='btn' id='tnCreate'>Erstellen & beitreten</button></div></div><div id='tnList'>Lädt …</div>");
+ const load=async()=>{try{const d=await apiJson("/api/tournaments");
+   $("tnList").innerHTML=(d.tournaments||[]).length?d.tournaments.map(t=>
+    "<div class='card tournament-card'><div class='grow'><h3>🏆 "+esc(t.name)+"</h3><p class='sub'>"+esc(t.tc)+" · "+t.minutes+" Min. · "+
+    (t.status==="running"?"läuft, endet "+new Date(t.endsAt).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"}):t.status==="finished"?"beendet":"startet bald")+
+    " · "+t.players.length+" Spieler</p>"+
+    (t.players.length?"<table class='stats'><tr><th>#</th><th>Spieler</th><th>Punkte</th><th>Partien</th></tr>"+
+     t.players.map((pl,i)=>"<tr><td>"+(i+1)+"</td><td>"+esc(pl.name)+"</td><td><b>"+pl.points+"</b></td><td>"+pl.games+"</td></tr>").join("")+"</table>":"")+
+    "</div><div class='row'><button class='btn' data-tn-join='"+t.id+"'>Beitreten</button>"+
+    "<button class='btn' data-tn-play='"+t.id+"'>Partie spielen</button></div></div>").join("")
+    :"<p class='sub'>Noch keine Turniere. Erstelle das erste!</p>";
+   document.querySelectorAll("[data-tn-join]").forEach(b=>b.onclick=async()=>{
+     try{await apiJson("/api/tournaments/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:b.dataset.tnJoin,name:profile.name,elo:profile.elo})});
+     toast("Du bist im Turnier! 🏆");load();}catch(e){toast(e.message);}});
+   document.querySelectorAll("[data-tn-play]").forEach(b=>b.onclick=async()=>{
+     const t=(d.tournaments||[]).find(x=>x.id===b.dataset.tnPlay);
+     try{await apiJson("/api/tournaments/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:t.id,name:profile.name,elo:profile.elo})});}catch(e){}
+     profile.activeTournament=t.id;saveProfile(false);
+     const bot=BOTS.reduce((a,x)=>Math.abs(x.rating-profile.elo)<Math.abs(a.rating-profile.elo)?x:a);
+     newBotGame(bot,Math.random()<.5?"w":"b",parseTc(t.tc));toast("Turnierpartie! Sieg = 2 Punkte 🏆");});
+  }catch(e){$("tnList").textContent="Turniere gerade nicht erreichbar.";}};
+ $("tnCreate").onclick=async()=>{try{const d=await apiJson("/api/tournaments/create",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({name:$("tnName").value.trim()||"Arena",tc:$("tnTc").value,minutes:+$("tnMin").value,host:profile.name,elo:profile.elo})});
+   toast("Turnier erstellt! 🏆");load();}catch(e){toast(e.message);}};
+ load();
+};
+/* Turnierpunkte nach Partie melden */
+const _endGameTournament=endGame;
+endGame=function(result,reason){
+ const wasOver=game&&game.over,myColor=game&&game.myColor,tid=profile.activeTournament;
+ _endGameTournament(result,reason);
+ if(!wasOver&&game&&game.over&&tid){
+  const score=result==="½-½"?1:((result==="1-0")===(myColor==="w")?2:0);
+  fetch("/api/tournaments/score",{method:"POST",headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({id:tid,name:profile.name,points:score})}).catch(()=>{});
+  profile.tournamentPoints=(profile.tournamentPoints||0)+score;saveProfile();
+  toast("🏆 Turnier: +"+score+" Punkte");
+ }
+};
+PAGES.zuschauen=async()=>{
+ page("Zuschauen","<p class='sub'>Laufende Partien live ansehen und im Chat mitreden.</p><div id='liveList'>Lädt …</div>"+
+ "<div class='card'><h3>Lobby</h3><p class='sub'>Offene Herausforderungen findest du auf der Startseite im Tab Lobby.</p>"+
+ "<button class='btn' id='watchLobby'>Zur Lobby</button></div>");
+ $("watchLobby").onclick=()=>{switchView("play");switchTab("lobby");};
+ try{const d=await apiJson("/api/live");
+  $("liveList").innerHTML=(d.games||[]).length?d.games.map(g=>
+   "<div class='lobby-row'><div class='grow'><b>"+esc(g.players.w?g.players.w.name:"?")+" ("+(g.players.w?g.players.w.elo:"")+")</b> gegen <b>"+
+   esc(g.players.b?g.players.b.name:"?")+" ("+(g.players.b?g.players.b.elo:"")+")</b><p>"+esc(g.tc)+" · "+g.moves+" Züge · "+g.spectators+" Zuschauer</p></div>"+
+   "<button class='btn' data-watch='"+g.code+"'>👀 Zuschauen</button></div>").join("")
+   :"<p class='sub'>Gerade läuft keine Partie. Erstelle eine Herausforderung in der Lobby!</p>";
+  document.querySelectorAll("[data-watch]").forEach(b=>b.onclick=async()=>{
+   try{const d2=await apiJson("/api/room/spectate",{method:"POST",headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({code:b.dataset.watch,name:profile.name})});
+    enterRoom({room:d2.room,token:d2.token,color:"w"},parseTc(d2.room.tc));
+    game.spectator=true;game.myColor="w";syncRoom(d2.room);
+    setStatus("👀 Du schaust zu – Chat links, keine Züge möglich.");
+   }catch(e){toast(e.message);}});
+ }catch(e){$("liveList").textContent="Gerade nicht erreichbar.";}
+};
+const STUDIES=[
+ {title:"Die wichtigsten Eröffnungen",desc:"Italienisch, Spanisch, London, Sizilianisch",chapters:[
+  {title:"Italienische Partie",moves:"e4 e5 Sf3 Sc6 Lc4 Lc5 c3 Sf6 d3",comment:"Ruhiger Aufbau, Zentrum mit c3 und d4 vorbereiten."},
+  {title:"Spanische Partie",moves:"e4 e5 Sf3 Sc6 Lb5 a6 La4 Sf6",comment:"Druck auf den Springer c6 und das Zentrum."},
+  {title:"Londoner System",moves:"d4 d5 Lf4 Sf6 e3 e6 Sf3 c5",comment:"Läufer früh raus, solide Pyramide bauen."},
+  {title:"Sizilianische Verteidigung",moves:"e4 c5 Sf3 d6 d4 cxd4 Sxd4",comment:"Schwarz kämpft sofort ums Zentrum."}]},
+ {title:"Schachfallen",desc:"Fallen, die du kennen musst",chapters:[
+  {title:"Schäfermatt",moves:"e4 e5 Lc4 Sc6 Dh5 Sf6 Dxf7",comment:"Matt auf f7 – verteidige mit De7 oder g6!"},
+  {title:"Legal-Falle",moves:"e4 e5 Sf3 d6 Lc4 Lg4 Sc3 h6 Sxe5 Lxd1 Lxf7 Ke7 Sd5",comment:"Damenopfer und Matt mit Springer und Läufer."},
+  {title:"Stafford-Falle",moves:"e4 e5 Sf3 Sf6 Sxe5 Sc6 Sxc6 dxc6 d3 Lc5",comment:"Vorsicht: Schwarz bekommt starken Angriff."}]},
+ {title:"Mattmuster",desc:"Matts, die immer wieder kommen",chapters:[
+  {title:"Grundreihenmatt",moves:"",fen:"6k1/5ppp/8/8/8/8/8/3R2K1 w - - 0 1",comment:"Turm auf die Grundreihe: Td8 ist Matt."},
+  {title:"Ersticktes Matt",moves:"",fen:"6rk/6pp/8/6N1/8/8/8/6K1 w - - 0 1",comment:"Springer erstickt den König: Sf7 ist Matt."}]},
+ {title:"Endspiele",desc:"Technik für den Schluss",chapters:[
+  {title:"Turm gegen König",moves:"",fen:"7k/8/6K1/8/8/8/8/R7 w - - 0 1",comment:"König deckt, Turm gibt Matt auf der Grundreihe."},
+  {title:"Bauer wird Dame",moves:"",fen:"8/5P2/8/8/8/8/k6K/8 w - - 0 1",comment:"Umwandeln und dann mit Dame mattsetzen."}]},
+];
+function openStudy(study,chapterIdx){
+ const ch=study.chapters[chapterIdx||0];let s=ch.fen?parseFEN(ch.fen):startState();let ply=0;
+ const toks=(ch.moves||"").split(/\s+/).filter(Boolean);
+ page(study.title,"<div class='row'>"+study.chapters.map((c,i)=>"<button class='btn' data-ch='"+i+"'>"+esc(c.title)+"</button>").join("")+"</div>"+
+ "<h2>"+esc(ch.title)+"</h2><div id='studyBoard' class='board'></div><p class='card'>"+esc(ch.comment)+"</p>"+
+ "<div class='row'><button class='btn' id='stPrev'>◀ Zurück</button><button class='btn' id='stNext'>Weiter ▶</button>"+
+ "<button class='btn' id='stPlay'>Gegen Bot üben</button></div><p class='sub' id='stMoves'>"+esc(ch.moves||"")+"</p>");
+ const states=[s];let cur=s;
+ for(const tok of toks){const m=legalMoves(cur).find(m=>moveSAN(cur,m).replace(/[+#]/g,"")===tok.replace(/[+#]/g,""));if(!m)break;cur=applyMove(cur,m);states.push(cur);}
+ const draw=()=>renderBoard($("studyBoard"),states[ply],{});
+ draw();
+ document.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>openStudy(study,+b.dataset.ch));
+ $("stNext").onclick=()=>{ply=Math.min(states.length-1,ply+1);draw();};
+ $("stPrev").onclick=()=>{ply=Math.max(0,ply-1);draw();};
+ $("stPlay").onclick=()=>{newBotGame(BOTS[3],"w",selectedTc);game.s=states[ply];drawGame();};
+}
+PAGES.studien=async()=>{
+ let mine=store.get("myStudies",[]);
+ page("Studien",cards(STUDIES.map(s=>[s.title,s.desc+" · "+s.chapters.length+" Kapitel"])).concat(
+  mine.length?"<h2>Meine Studien</h2>"+cards(mine.map(s=>[s.title,s.chapters.length+" Kapitel"])):"")+
+  "<div class='card'><h3>Eigene Studie erstellen</h3><div class='row'><input id='studyTitle' placeholder='Titel'>"+
+  "<input id='studyMoves' placeholder='Züge, z. B. e4 e5 Sf3 Sc6'><button class='btn' id='studyCreate'>Erstellen</button></div></div>");
+ const all=STUDIES.concat(mine);
+ bindCards(all.map(s=>()=>openStudy(s,0)));
+ $("studyCreate").onclick=()=>{const t=$("studyTitle").value.trim();if(!t)return toast("Titel eingeben.");
+  mine.push({title:t,desc:"Eigene Studie",chapters:[{title:"Kapitel 1",moves:$("studyMoves").value.trim(),comment:"Eigene Studie von "+profile.name}]});
+  store.set("myStudies",mine);PAGES.studien();};
+};
+/* Startseite: Turniere, Tagesaufgabe, Beste Spieler */
+async function loadHomeExtra(){
+ try{const d=await apiJson("/api/tournaments");
+  $("homeTournaments").innerHTML=(d.tournaments||[]).slice(0,3).map(t=>"<div class='lobby-row'><div class='grow'><b>🏆 "+esc(t.name)+"</b><p>"+esc(t.tc)+" · "+t.players.length+" Spieler · "+t.status+"</p></div></div>").join("")||"<p class='sub'>Noch kein Turnier – erstelle eins!</p>";
+ }catch(e){$("homeTournaments").textContent="Gerade nicht erreichbar.";}
+ try{const d=await apiJson("/api/rank");
+  $("homeLeaders").innerHTML=(d.rank||[]).slice(0,5).map((u,i)=>"<div class='rank-row'><div class='pos'>"+(i+1)+".</div><div class='grow'><b>"+esc(u.name)+"</b></div><b>"+u.elo+"</b></div>").join("")||"<p class='sub'>Noch keine Spieler mit Konto.</p>";
+ }catch(e){}
+ const day=Math.floor(Date.now()/86400000),p=PUZZLES[day%PUZZLES.length];
+ $("homeDaily").innerHTML="<p><b>"+esc(p.title)+"</b> · Rating "+p.rating+"</p>";
+ $("homeDailyBtn").onclick=()=>{switchView("puzzles");startPuzzle(p);};
+}
+loadHomeExtra();

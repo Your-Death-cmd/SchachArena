@@ -26,7 +26,7 @@ textarea{width:100%;min-height:130px;font:inherit;padding:10px;border:1px solid 
 .swatch.active{outline:3px solid #d64f00}
 /* Profil-Statistiken */
 #view-profile{max-width:1120px}
-.lichess-profile{display:grid;grid-template-columns:300px 1fr;gap:0;background:#f7f6f5;border:1px solid #d9d9d9;box-shadow:0 2px 8px rgba(0,0,0,.1);overflow:hidden}
+.arena-profile{display:grid;grid-template-columns:300px 1fr;gap:0;background:#f7f6f5;border:1px solid #d9d9d9;box-shadow:0 2px 8px rgba(0,0,0,.1);overflow:hidden}
 .cat-list{background:#e9e8e6;padding:8px 0}
 .cat-row{display:grid;grid-template-columns:42px 1fr 18px;gap:8px;align-items:center;padding:13px 16px;color:#777;cursor:pointer;border:0;background:none;width:100%;text-align:left;font:inherit}
 .cat-row:hover,.cat-row.active{background:#f7f6f5;color:#333}
@@ -59,7 +59,7 @@ textarea{width:100%;min-height:130px;font:inherit;padding:10px;border:1px solid 
 .chart-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin:8px 0}
 .chart-legend i{display:inline-block;width:22px;height:4px;vertical-align:middle;margin-right:5px}
 @media(max-width:900px){.profile-info{grid-template-columns:1fr}}
-@media(max-width:760px){.lichess-profile{grid-template-columns:1fr}.cat-list{display:grid;grid-template-columns:1fr 1fr}.profile-main{padding:16px}.profile-username{font-size:27px}.profile-info{gap:14px}}
+@media(max-width:760px){.arena-profile{grid-template-columns:1fr}.cat-list{display:grid;grid-template-columns:1fr 1fr}.profile-main{padding:16px}.profile-username{font-size:27px}.profile-info{gap:14px}}
 @media(max-width:900px){#topNav{display:flex}.nav-item>button{padding:18px 6px;font-size:12px}}
 @media(max-width:640px){#topNav{display:none}}
 .auth-wrap{max-width:460px;margin:30px auto;background:#f7f6f5;border:1px solid #d9d9d9;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:28px}

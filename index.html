@@ -10,13 +10,14 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="extra.css">
+<link rel="stylesheet" href="arena2.css">
 </head>
 <body>
 <header id="topbar">
   <button class="logo" data-nav="play" aria-label="SchachArena Startseite">Schach<span>Arena</span></button>
   <nav id="topNav" aria-label="Hauptmenü">
     <div class="nav-item"><button data-nav="play">SPIELEN</button><div class="dropdown">
-      <button data-nav="play">Neue Partie erstellen</button><button data-page="zuschauen">Lobby / Zuschauen</button><button data-nav="bots">Gegen den Computer</button></div></div>
+      <button data-nav="play">Neue Partie erstellen</button><button data-page="turniere">Turniere</button><button data-page="zuschauen">Lobby / Zuschauen</button><button data-nav="bots">Gegen den Computer</button></div></div>
     <div class="nav-item"><button data-page="aufgaben">AUFGABEN</button><div class="dropdown">
       <button data-page="aufgaben">Aufgaben</button><button data-page="themen">Aufgabenthemen</button><button data-page="uebersicht">Aufgabenübersicht</button>
       <button data-page="streak">Puzzle Streak</button><button data-page="storm">Puzzle Storm</button><button data-page="racer">Puzzle Racer</button></div></div>
@@ -24,7 +25,7 @@
       <button data-page="grundlagen">Grundlagen</button><button data-page="trainieren">Trainieren</button><button data-page="koordinaten">Koordinaten</button>
       <button data-page="studien">Studien</button><button data-page="trainer">Trainer</button></div></div>
     <div class="nav-item"><button data-page="zuschauen">ZUSCHAUEN</button><div class="dropdown">
-      <button data-page="zuschauen">Laufende Partien</button><button data-page="spieler">Spieler</button></div></div>
+      <button data-page="zuschauen">Laufende Partien</button><button data-page="turniere">Turniere</button><button data-page="spieler">Spieler</button></div></div>
     <div class="nav-item"><button data-page="spieler">GEMEINSCHAFT</button><div class="dropdown">
       <button data-page="spieler">Spieler</button><button data-page="teams">Teams</button><button data-page="forum">Forum</button><button data-page="blog">Blog</button></div></div>
     <div class="nav-item"><button data-page="analyse">WERKZEUGE</button><div class="dropdown">
@@ -109,6 +110,11 @@
       <button class="mode-card" data-go="storm">🌪️<b>Puzzle Storm</b><span>3 Minuten, so viele wie möglich!</span></button>
       <button class="mode-card" data-go="racer">🏎️<b>Puzzle Racer</b><span>Rennen gegen 4 Bots</span></button>
       <button class="mode-card" data-go="bots">🤖<b>Bots</b><span>12 Stockfish-Bots, 400–2800 Elo</span></button>
+    </div>
+    <div class="home-extra">
+      <section class="card"><div class="lobby-head"><h2>🏆 Turniere</h2><button class="btn" data-page="turniere">Alle Turniere</button></div><div id="homeTournaments">Lädt …</div></section>
+      <section class="card"><h2>🧩 Aufgabe des Tages</h2><div id="homeDaily"></div><button class="btn" id="homeDailyBtn">Aufgabe spielen</button></section>
+      <section class="card"><h2>👑 Beste Spieler</h2><div id="homeLeaders">Lädt …</div></section>
     </div>
   </section>
 
@@ -249,5 +255,6 @@
 <script src="engine.js"></script>
 <script src="app.js"></script>
 <script src="extra.js"></script>
+<script src="arena2.js"></script>
 </body>
 </html>

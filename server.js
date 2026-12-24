@@ -14,10 +14,11 @@ const PORT = process.env.PORT || 3000;
 const ROOT = __dirname;
 const DATA_FILE = process.env.DATA_FILE || path.join(ROOT, "data.json");
 
-let state = { users: {}, sessions: {} };
+let state = { users: {}, sessions: {}, studies: [] };
 let pgPool = null;
 let saveTimer = null;
 const rooms = new Map(); // code -> room
+const tournaments = new Map(); // id -> Arena-Turnier (nur Speicher)
 
 const TIME_CONTROLS = {
   "1+0": { base: 60, inc: 0, cat: "bullet" }, "2+1": { base: 120, inc: 1, cat: "bullet" },
@@ -47,6 +48,7 @@ async function initStorage() {
       await pgPool.query("CREATE TABLE IF NOT EXISTS schacharena_state (id INT PRIMARY KEY, data JSONB NOT NULL)");
       const r = await pgPool.query("SELECT data FROM schacharena_state WHERE id = 1");
       if (r.rows.length) state = Object.assign(state, r.rows[0].data);
+      if (!Array.isArray(state.studies)) state.studies = [];
       console.log("Dauerhafte Datenbank verbunden (Neon Postgres)");
       return;
     } catch (e) {
@@ -55,6 +57,7 @@ async function initStorage() {
     }
   }
   try { state = Object.assign(state, JSON.parse(fs.readFileSync(DATA_FILE, "utf8"))); } catch (e) { /* neu */ }
+  if (!Array.isArray(state.studies)) state.studies = [];
   console.log("Speicherung: data.json");
 }
 function persist() {
@@ -118,7 +121,7 @@ function readBody(req) {
   });
 }
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
-const STATIC_OK = new Set(["index.html", "style.css", "extra.css", "app.js", "extra.js", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
+const STATIC_OK = new Set(["index.html", "style.css", "extra.css", "app.js", "extra.js", "arena2.js", "arena2.css", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
 function serveStatic(res, urlPath) {
   const file = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
   if (!STATIC_OK.has(file)) { res.writeHead(404); return res.end("Nicht gefunden"); }
@@ -147,6 +150,24 @@ function clockLeft(room, color, now) {
     left -= (now - room.lastMoveAt) / 1000;
   return Math.max(0, left);
 }
+/* Raum-Chat: room.chat[] mit {name, text, at, color}; color = "w"|"b"|"s"|"system" */
+function addChat(room, name, text, color) {
+  if (!Array.isArray(room.chat)) room.chat = [];
+  const msg = { name: String(name || "System").slice(0, 24), text: String(text || "").slice(0, 300), at: Date.now(), color: color || "system" };
+  room.chat.push(msg);
+  if (room.chat.length > 100) room.chat = room.chat.slice(-100);
+  return msg;
+}
+function sysChat(room, text) { return addChat(room, "System", text, "system"); }
+function endChat(room) {
+  if (room.endAnnounced) return;
+  room.endAnnounced = true;
+  sysChat(room, "Partie endet " + (room.result || "") + (room.reason ? " (" + room.reason + ")" : "") + ".");
+}
+function spectatorOf(room, token) {
+  if (!token || !Array.isArray(room.spectators)) return null;
+  return room.spectators.find((s) => s.token === token) || null;
+}
 function checkFlag(room, now) {
   if (room.status !== "playing" || !room.tc.base) return;
   const turn = room.s.turn;
@@ -155,15 +176,20 @@ function checkFlag(room, now) {
     room.result = turn === "w" ? "0-1" : "1-0";
     room.reason = "Zeit abgelaufen";
     room.clocks[turn] = 0;
+    endChat(room);
   }
 }
 function roomView(room, token) {
   const now = Date.now();
   checkFlag(room, now);
+  const spec = spectatorOf(room, token);
   const me = room.players.w && room.players.w.token === token ? "w"
-    : room.players.b && room.players.b.token === token ? "b" : null;
+    : room.players.b && room.players.b.token === token ? "b"
+    : spec ? "s" : null;
+  const specCount = Array.isArray(room.spectators) ? room.spectators.length : 0;
   return {
     code: room.code, tc: room.tcName, status: room.status, me,
+    spectator: me === "s", isSpectator: me === "s",
     fen: E.toFEN(room.s), sans: room.sans, turn: room.s.turn,
     players: {
       w: room.players.w ? { name: room.players.w.name, elo: room.players.w.elo } : null,
@@ -172,6 +198,8 @@ function roomView(room, token) {
     clocks: { w: clockLeft(room, "w", now), b: clockLeft(room, "b", now) },
     inc: room.tc.inc, result: room.result, reason: room.reason,
     drawOffer: room.drawOffer, lastMove: room.lastMove,
+    chat: (Array.isArray(room.chat) ? room.chat : []).slice(-100),
+    spectators: specCount, spectatorCount: specCount,
   };
 }
 function cleanRooms() {
@@ -194,9 +222,11 @@ async function handleRoom(req, res, urlPath, query) {
       players: { w: null, b: null }, sans: [], status: "waiting",
       clocks: { w: parsed.tc.base, b: parsed.tc.base },
       lastMoveAt: null, result: null, reason: null, drawOffer: null, lastMove: null,
+      chat: [], spectators: [], endAnnounced: false,
       updatedAt: Date.now(),
     };
     room.players[color] = { name, elo: clampInt(body.elo, 100, 3500, 800), token };
+    sysChat(room, name + " hat den Raum erstellt (" + tcName + "). Warte auf Gegner …");
     rooms.set(room.code, room);
     return sendJson(res, 200, { token, color, room: roomView(room, token) });
   }
@@ -214,7 +244,39 @@ async function handleRoom(req, res, urlPath, query) {
     room.status = "playing";
     room.lastMoveAt = Date.now();
     room.updatedAt = Date.now();
+    sysChat(room, room.players[free].name + " ist beigetreten. Die Partie startet – viel Glück!");
     return sendJson(res, 200, { token, color: free, room: roomView(room, token) });
+  }
+  if (req.method === "POST" && urlPath === "/api/room/spectate") {
+    const body = await readBody(req);
+    const room = rooms.get(String(body.code || "").trim().toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden. Code prüfen!" });
+    if (!Array.isArray(room.spectators)) room.spectators = [];
+    if (room.spectators.length >= 200) return sendJson(res, 409, { error: "Zu viele Zuschauer in diesem Raum." });
+    const name = String(body.name || "Zuschauer").trim().slice(0, 24) || "Zuschauer";
+    const token = crypto.randomBytes(18).toString("hex");
+    room.spectators.push({ name, token, at: Date.now() });
+    room.updatedAt = Date.now();
+    sysChat(room, "👁 " + name + " schaut jetzt zu.");
+    return sendJson(res, 200, { token, spectatorToken: token, color: "s", name, room: roomView(room, token) });
+  }
+  if (req.method === "POST" && urlPath === "/api/room/chat") {
+    const body = await readBody(req);
+    const room = rooms.get(String(body.code || "").trim().toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
+    const text = String(body.text || "").trim().slice(0, 300);
+    if (!text) return sendJson(res, 400, { error: "Nachricht ist leer." });
+    let name = null, color = null;
+    if (room.players.w && room.players.w.token === body.token) { name = room.players.w.name; color = "w"; }
+    else if (room.players.b && room.players.b.token === body.token) { name = room.players.b.name; color = "b"; }
+    else {
+      const spec = spectatorOf(room, body.token);
+      if (spec) { name = spec.name; color = "s"; }
+    }
+    if (!color) return sendJson(res, 403, { error: "Nur Spieler und Zuschauer dieses Raums können chatten." });
+    const message = addChat(room, name, text, color);
+    room.updatedAt = Date.now();
+    return sendJson(res, 200, { message, chat: room.chat.slice(-100), room: roomView(room, body.token) });
   }
   if (req.method === "GET" && urlPath === "/api/room/state") {
     const room = rooms.get(String(query.get("code") || "").toUpperCase());
@@ -226,6 +288,7 @@ async function handleRoom(req, res, urlPath, query) {
     const room = rooms.get(String(body.code || "").trim().toUpperCase());
     if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
     const view = roomView(room, body.token);
+    if (view.me === "s") return sendJson(res, 403, { error: "Zuschauer können nicht ziehen.", room: view });
     if (!view.me) return sendJson(res, 403, { error: "Du bist kein Spieler in diesem Raum." });
     if (room.status !== "playing") return sendJson(res, 409, { error: "Partie läuft nicht.", room: view });
     if (room.s.turn !== view.me) return sendJson(res, 409, { error: "Nicht dein Zug.", room: view });
@@ -242,7 +305,7 @@ async function handleRoom(req, res, urlPath, query) {
     room.lastMoveAt = now;
     room.updatedAt = now;
     const st = E.gameStatus(room.s);
-    if (st.over) { room.status = "over"; room.result = st.result; room.reason = st.reason; }
+    if (st.over) { room.status = "over"; room.result = st.result; room.reason = st.reason; endChat(room); }
     return sendJson(res, 200, { room: roomView(room, body.token) });
   }
   if (req.method === "POST" && (urlPath === "/api/room/resign" || urlPath === "/api/room/draw")) {
@@ -250,16 +313,23 @@ async function handleRoom(req, res, urlPath, query) {
     const room = rooms.get(String(body.code || "").trim().toUpperCase());
     if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
     const view = roomView(room, body.token);
+    if (view.me === "s") return sendJson(res, 403, { error: "Zuschauer können nicht aufgeben oder Remis anbieten.", room: view });
     if (!view.me) return sendJson(res, 403, { error: "Du bist kein Spieler in diesem Raum." });
     if (room.status === "playing") {
+      const myName = room.players[view.me].name;
       if (urlPath.endsWith("resign")) {
         room.status = "over";
         room.result = view.me === "w" ? "0-1" : "1-0";
         room.reason = "Aufgegeben";
+        sysChat(room, myName + " gibt auf. 🏳️");
+        endChat(room);
       } else if (room.drawOffer && room.drawOffer !== view.me) {
         room.status = "over"; room.result = "½-½"; room.reason = "Remis vereinbart"; room.drawOffer = null;
+        sysChat(room, myName + " nimmt das Remis an. 🤝");
+        endChat(room);
       } else {
         room.drawOffer = view.me;
+        sysChat(room, myName + " bietet Remis an. 🤝");
       }
       room.updatedAt = Date.now();
     }
@@ -268,8 +338,171 @@ async function handleRoom(req, res, urlPath, query) {
   return sendJson(res, 404, { error: "Unbekannte API." });
 }
 
+/* ---------- Arena-Turniere (nur Speicher) ---------- */
+function tournamentStatus(t, now) {
+  now = now || Date.now();
+  return now < t.startsAt ? "upcoming" : now >= t.endsAt ? "finished" : "running";
+}
+function tournamentView(t) {
+  const now = Date.now();
+  const standings = [...t.players.values()]
+    .map((p) => ({ name: p.name, elo: p.elo, points: p.points, score: p.points, games: p.games, wins: p.wins, draws: p.draws, losses: p.losses, streak: p.streak, bestStreak: p.bestStreak }))
+    .sort((a, b) => b.points - a.points || b.wins - a.wins || b.elo - a.elo || a.name.localeCompare(b.name));
+  return {
+    id: t.id, name: t.name, tc: t.tc, minutes: t.minutes, host: t.host,
+    status: tournamentStatus(t, now), startsAt: t.startsAt, endsAt: t.endsAt, createdAt: t.createdAt,
+    playerCount: t.players.size, players: standings, standings,
+  };
+}
+function cleanTournaments() {
+  const now = Date.now();
+  for (const [id, t] of tournaments) if (now - t.endsAt > 24 * 60 * 60 * 1000) tournaments.delete(id);
+}
+async function handleTournaments(req, res, urlPath) {
+  cleanTournaments();
+  if (req.method === "GET" && urlPath === "/api/tournaments") {
+    const order = { running: 0, upcoming: 1, finished: 2 };
+    const list = [...tournaments.values()].map(tournamentView)
+      .sort((a, b) => order[a.status] - order[b.status] || a.startsAt - b.startsAt);
+    return sendJson(res, 200, { tournaments: list });
+  }
+  if (req.method === "POST" && urlPath === "/api/tournaments/create") {
+    const body = await readBody(req);
+    const parsed = parseTimeControl(body.tc) || parseTimeControl("3+2");
+    const minutes = clampInt(body.minutes, 1, 1440, 60);
+    const host = String(body.host || "Gast").trim().slice(0, 24) || "Gast";
+    const now = Date.now();
+    let startsAt = now + clampInt(body.startInMinutes, 0, 10080, 0) * 60000;
+    if (Number.isFinite(Number(body.startsAt)) && Number(body.startsAt) > now) startsAt = Number(body.startsAt);
+    const t = {
+      id: crypto.randomBytes(6).toString("hex"),
+      name: String(body.name || "Arena-Turnier").trim().slice(0, 60) || "Arena-Turnier",
+      tc: parsed.name, minutes, host, createdAt: now,
+      startsAt, endsAt: startsAt + minutes * 60000,
+      players: new Map(),
+    };
+    t.players.set(host.toLowerCase(), {
+      name: host, elo: clampInt(body.elo != null ? body.elo : body.hostElo, 100, 3500, 800),
+      points: 0, games: 0, wins: 0, draws: 0, losses: 0, streak: 0, bestStreak: 0,
+    });
+    tournaments.set(t.id, t);
+    return sendJson(res, 200, { tournament: tournamentView(t) });
+  }
+  if (req.method === "POST" && urlPath === "/api/tournaments/join") {
+    const body = await readBody(req);
+    const t = tournaments.get(String(body.id || ""));
+    if (!t) return sendJson(res, 404, { error: "Turnier nicht gefunden." });
+    if (tournamentStatus(t) === "finished") return sendJson(res, 409, { error: "Turnier ist schon vorbei.", tournament: tournamentView(t) });
+    const name = String(body.name || "Gast").trim().slice(0, 24) || "Gast";
+    const key = name.toLowerCase();
+    const existing = t.players.get(key);
+    if (existing) existing.elo = clampInt(body.elo, 100, 3500, existing.elo);
+    else t.players.set(key, {
+      name, elo: clampInt(body.elo, 100, 3500, 800),
+      points: 0, games: 0, wins: 0, draws: 0, losses: 0, streak: 0, bestStreak: 0,
+    });
+    return sendJson(res, 200, { tournament: tournamentView(t) });
+  }
+  if (req.method === "POST" && urlPath === "/api/tournaments/score") {
+    const body = await readBody(req);
+    const t = tournaments.get(String(body.id || ""));
+    if (!t) return sendJson(res, 404, { error: "Turnier nicht gefunden." });
+    const status = tournamentStatus(t);
+    if (status !== "running") return sendJson(res, 409, { error: status === "upcoming" ? "Turnier hat noch nicht begonnen." : "Turnier ist schon vorbei.", tournament: tournamentView(t) });
+    const name = String(body.name || "").trim().slice(0, 24);
+    if (!name) return sendJson(res, 400, { error: "Name nötig." });
+    // points: 2 = Sieg, 1 = Remis, 0 = Niederlage (alternativ result: win/draw/loss)
+    let points = body.points != null ? clampInt(body.points, 0, 2, 0)
+      : body.result === "win" ? 2 : body.result === "draw" ? 1 : 0;
+    const key = name.toLowerCase();
+    let p = t.players.get(key);
+    if (!p) { // nicht beigetreten -> automatisch aufnehmen, damit Punkte nicht verloren gehen
+      p = { name, elo: clampInt(body.elo, 100, 3500, 800), points: 0, games: 0, wins: 0, draws: 0, losses: 0, streak: 0, bestStreak: 0 };
+      t.players.set(key, p);
+    }
+    p.games++;
+    let awarded = points;
+    if (points === 2) {
+      p.wins++; p.streak++; p.bestStreak = Math.max(p.bestStreak, p.streak);
+      if (p.streak >= 2) awarded = 4; // Streak-Bonus: ab 2. Sieg in Folge doppelte Punkte
+    } else if (points === 1) { p.draws++; p.streak = 0; }
+    else { p.losses++; p.streak = 0; }
+    p.points += awarded;
+    const view = tournamentView(t);
+    return sendJson(res, 200, { tournament: view, awarded, player: view.standings.find((x) => x.name.toLowerCase() === key) || null });
+  }
+  return sendJson(res, 404, { error: "Unbekannte API." });
+}
+
+/* ---------- Studien (persistiert in state.studies) ---------- */
+function cleanChapter(c) {
+  c = c && typeof c === "object" ? c : {};
+  return {
+    title: String(c.title || "Kapitel").trim().slice(0, 80) || "Kapitel",
+    fen: String(c.fen || "").trim().slice(0, 200),
+    moves: Array.isArray(c.moves)
+      ? c.moves.slice(0, 300).map((m) => String(m).slice(0, 20))
+      : String(c.moves || "").slice(0, 5000),
+    comment: String(c.comment || "").slice(0, 1000),
+  };
+}
+async function handleStudies(req, res, urlPath, query) {
+  if (!Array.isArray(state.studies)) state.studies = [];
+  if (req.method === "GET" && urlPath === "/api/studies") {
+    const id = query.get("id");
+    if (id) {
+      const study = state.studies.find((s) => s.id === id);
+      if (!study) return sendJson(res, 404, { error: "Studie nicht gefunden." });
+      return sendJson(res, 200, { study });
+    }
+    const studies = [...state.studies].sort((a, b) => b.createdAt - a.createdAt).slice(0, 100);
+    return sendJson(res, 200, { studies });
+  }
+  if (req.method === "POST" && urlPath === "/api/studies/create") {
+    const u = authUser(req);
+    if (!u) return sendJson(res, 401, { error: "Nicht angemeldet. Zum Erstellen einer Studie bitte einloggen." });
+    const body = await readBody(req);
+    const chapters = Array.isArray(body.chapters) ? body.chapters.slice(0, 50).map(cleanChapter) : [];
+    const now = Date.now();
+    const study = {
+      id: crypto.randomBytes(6).toString("hex"),
+      title: String(body.title || "Studie").trim().slice(0, 80) || "Studie",
+      owner: u.name, author: u.name,
+      chapters, createdAt: now, updatedAt: now,
+    };
+    state.studies.push(study);
+    if (state.studies.length > 500) state.studies = state.studies.slice(-500);
+    persist();
+    return sendJson(res, 200, { study });
+  }
+  return sendJson(res, 404, { error: "Unbekannte API." });
+}
+
 async function handleApi(req, res, urlPath, query) {
   if (urlPath.startsWith("/api/room/")) return handleRoom(req, res, urlPath, query);
+  if (urlPath === "/api/tournaments" || urlPath.startsWith("/api/tournaments/")) return handleTournaments(req, res, urlPath);
+  if (urlPath === "/api/studies" || urlPath.startsWith("/api/studies/")) return handleStudies(req, res, urlPath, query);
+  if (req.method === "GET" && urlPath === "/api/live") {
+    cleanRooms();
+    const now = Date.now();
+    const games = [...rooms.values()]
+      .filter((r) => { checkFlag(r, now); return r.status === "playing"; })
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 50)
+      .map((r) => ({
+        code: r.code, tc: r.tcName, status: r.status, turn: r.s.turn,
+        players: {
+          w: r.players.w ? { name: r.players.w.name, elo: r.players.w.elo } : null,
+          b: r.players.b ? { name: r.players.b.name, elo: r.players.b.elo } : null,
+        },
+        sans: r.sans, sansCount: r.sans.length, moveCount: r.sans.length, moves: r.sans.length,
+        fen: E.toFEN(r.s),
+        clocks: { w: clockLeft(r, "w", now), b: clockLeft(r, "b", now) },
+        spectators: Array.isArray(r.spectators) ? r.spectators.length : 0,
+        updatedAt: r.updatedAt,
+      }));
+    return sendJson(res, 200, { games });
+  }
   if (req.method === "GET" && urlPath === "/api/rank") {
     const rank = Object.values(state.users).map(publicProfile)
       .sort((a, b) => b.elo - a.elo || b.wins - a.wins).slice(0, 50);
