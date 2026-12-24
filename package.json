@@ -1,0 +1,1 @@
+{"dependencies":{"pg":"^8.11.0"},"description":"SchachArena von vincent.code – Schach-Webseite mit Stockfish-Bots, Multiplayer, Puzzles, Puzzle Storm und Puzzle Racer","engines":{"node":">=18"},"license":"GPL-3.0-or-later","main":"server.js","name":"schacharena","scripts":{"start":"node server.js"},"version":"1.0.0"}

@@ -1,0 +1,367 @@
+"use strict";
+/* SchachArena Server – Node ohne Framework, von vincent.code
+   Konten (scrypt+Salt), Statistiken, Rangliste, Multiplayer-Räume mit
+   Raumcode + Link (Server prüft jeden Zug mit der eigenen Engine, Uhren serverseitig).
+   Speicherung: Neon Postgres (DATABASE_URL, Tabelle schacharena_state JSONB)
+   oder data.json als Fallback. Räume leben nur im Speicher. */
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const E = require("./engine.js");
+
+const PORT = process.env.PORT || 3000;
+const ROOT = __dirname;
+const DATA_FILE = process.env.DATA_FILE || path.join(ROOT, "data.json");
+
+let state = { users: {}, sessions: {} };
+let pgPool = null;
+let saveTimer = null;
+const rooms = new Map(); // code -> room
+
+const TIME_CONTROLS = {
+  "1+0": { base: 60, inc: 0, cat: "bullet" }, "2+1": { base: 120, inc: 1, cat: "bullet" },
+  "3+0": { base: 180, inc: 0, cat: "blitz" }, "3+2": { base: 180, inc: 2, cat: "blitz" },
+  "5+0": { base: 300, inc: 0, cat: "blitz" }, "5+3": { base: 300, inc: 3, cat: "blitz" },
+  "10+0": { base: 600, inc: 0, cat: "rapid" }, "10+5": { base: 600, inc: 5, cat: "rapid" },
+  "15+10": { base: 900, inc: 10, cat: "rapid" },
+  "30+0": { base: 1800, inc: 0, cat: "classical" }, "30+20": { base: 1800, inc: 20, cat: "classical" },
+  "∞": { base: 0, inc: 0, cat: "classical" },
+};
+function parseTimeControl(name) {
+  if (TIME_CONTROLS[name]) return { name, tc: TIME_CONTROLS[name] };
+  const m = /^(\d+)\+(\d+)$/.exec(String(name || ""));
+  if (!m) return null;
+  const min = Number(m[1]), inc = Number(m[2]);
+  if (min < 1 || min > 180 || inc > 60) return null;
+  const base = min * 60;
+  const cat = base < 180 ? "bullet" : base < 600 ? "blitz" : base < 1800 ? "rapid" : "classical";
+  return { name: min + "+" + inc, tc: { base, inc, cat } };
+}
+
+async function initStorage() {
+  if (process.env.DATABASE_URL) {
+    try {
+      const { Pool } = require("pg");
+      pgPool = new Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
+      await pgPool.query("CREATE TABLE IF NOT EXISTS schacharena_state (id INT PRIMARY KEY, data JSONB NOT NULL)");
+      const r = await pgPool.query("SELECT data FROM schacharena_state WHERE id = 1");
+      if (r.rows.length) state = Object.assign(state, r.rows[0].data);
+      console.log("Dauerhafte Datenbank verbunden (Neon Postgres)");
+      return;
+    } catch (e) {
+      console.error("Datenbank-Fehler, nutze data.json:", e.message);
+      pgPool = null;
+    }
+  }
+  try { state = Object.assign(state, JSON.parse(fs.readFileSync(DATA_FILE, "utf8"))); } catch (e) { /* neu */ }
+  console.log("Speicherung: data.json");
+}
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      if (pgPool) {
+        await pgPool.query(
+          "INSERT INTO schacharena_state (id, data) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET data = $1",
+          [JSON.stringify(state)]);
+      } else {
+        const tmp = DATA_FILE + ".tmp";
+        fs.writeFileSync(tmp, JSON.stringify(state));
+        fs.renameSync(tmp, DATA_FILE);
+      }
+    } catch (e) { console.error("Speichern fehlgeschlagen:", e.message); }
+  }, 150);
+}
+
+function hashPassword(password, salt) { return crypto.scryptSync(password, salt, 64).toString("hex"); }
+function emptyCat() { return { elo: 800, wins: 0, losses: 0, draws: 0, games: 0 }; }
+function makeUser(name, password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  return {
+    name, salt, hash: hashPassword(password, salt),
+    elo: 800, puzzleElo: 800, wins: 0, losses: 0, draws: 0, games: 0,
+    puzzlesSolved: 0, stormBest: 0, racerWins: 0, beaten: {},
+    byCat: { bullet: emptyCat(), blitz: emptyCat(), rapid: emptyCat(), classical: emptyCat() },
+    eloHistory: [800], created: Date.now(),
+  };
+}
+function checkPassword(user, password) {
+  const a = Buffer.from(hashPassword(password, user.salt), "hex");
+  const b = Buffer.from(user.hash, "hex");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function publicProfile(u) {
+  return {
+    name: u.name, elo: u.elo, puzzleElo: u.puzzleElo, wins: u.wins, losses: u.losses,
+    draws: u.draws, games: u.games, puzzlesSolved: u.puzzlesSolved,
+    stormBest: u.stormBest || 0, racerWins: u.racerWins || 0, beaten: u.beaten || {},
+    byCat: u.byCat || {}, eloHistory: u.eloHistory || [u.elo],
+  };
+}
+function authUser(req) {
+  const h = req.headers.authorization || "";
+  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
+  const key = token && state.sessions[token];
+  return key ? state.users[key] : null;
+}
+function sendJson(res, code, obj) {
+  res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(JSON.stringify(obj));
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on("data", (c) => { size += c.length; if (size > 65536) { reject(new Error("zu groß")); req.destroy(); } else chunks.push(c); });
+    req.on("end", () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); } catch (e) { reject(e); } });
+    req.on("error", reject);
+  });
+}
+const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const STATIC_OK = new Set(["index.html", "style.css", "app.js", "engine.js", "manifest.json", "sw.js", "icon.svg", "icon-192.png", "icon-512.png", "datenschutz.html", "impressum.html"]);
+function serveStatic(res, urlPath) {
+  const file = urlPath === "/" ? "index.html" : decodeURIComponent(urlPath.slice(1));
+  if (!STATIC_OK.has(file)) { res.writeHead(404); return res.end("Nicht gefunden"); }
+  fs.readFile(path.join(ROOT, file), (err, data) => {
+    if (err) { res.writeHead(404); return res.end("Nicht gefunden"); }
+    res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+    res.end(data);
+  });
+}
+const clampInt = (v, min, max, dflt) => {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : dflt;
+};
+
+/* ---------- Multiplayer-Räume ---------- */
+function roomCode() {
+  const abc = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let code;
+  do { code = Array.from({ length: 6 }, () => abc[crypto.randomInt(abc.length)]).join(""); } while (rooms.has(code));
+  return code;
+}
+function clockLeft(room, color, now) {
+  if (!room.tc.base) return null;
+  let left = room.clocks[color];
+  if (room.status === "playing" && room.s.turn === color && room.lastMoveAt)
+    left -= (now - room.lastMoveAt) / 1000;
+  return Math.max(0, left);
+}
+function checkFlag(room, now) {
+  if (room.status !== "playing" || !room.tc.base) return;
+  const turn = room.s.turn;
+  if (clockLeft(room, turn, now) <= 0) {
+    room.status = "over";
+    room.result = turn === "w" ? "0-1" : "1-0";
+    room.reason = "Zeit abgelaufen";
+    room.clocks[turn] = 0;
+  }
+}
+function roomView(room, token) {
+  const now = Date.now();
+  checkFlag(room, now);
+  const me = room.players.w && room.players.w.token === token ? "w"
+    : room.players.b && room.players.b.token === token ? "b" : null;
+  return {
+    code: room.code, tc: room.tcName, status: room.status, me,
+    fen: E.toFEN(room.s), sans: room.sans, turn: room.s.turn,
+    players: {
+      w: room.players.w ? { name: room.players.w.name, elo: room.players.w.elo } : null,
+      b: room.players.b ? { name: room.players.b.name, elo: room.players.b.elo } : null,
+    },
+    clocks: { w: clockLeft(room, "w", now), b: clockLeft(room, "b", now) },
+    inc: room.tc.inc, result: room.result, reason: room.reason,
+    drawOffer: room.drawOffer, lastMove: room.lastMove,
+  };
+}
+function cleanRooms() {
+  const now = Date.now();
+  for (const [code, room] of rooms)
+    if (now - room.updatedAt > 2 * 60 * 60 * 1000) rooms.delete(code);
+}
+setInterval(cleanRooms, 10 * 60 * 1000).unref();
+
+async function handleRoom(req, res, urlPath, query) {
+  if (req.method === "POST" && urlPath === "/api/room/create") {
+    const body = await readBody(req);
+    const parsed = parseTimeControl(body.tc) || parseTimeControl("10+5");
+    const tcName = parsed.name;
+    const name = String(body.name || "Gast").trim().slice(0, 24) || "Gast";
+    const color = body.color === "b" ? "b" : body.color === "r" ? (Math.random() < 0.5 ? "w" : "b") : "w";
+    const token = crypto.randomBytes(18).toString("hex");
+    const room = {
+      code: roomCode(), tcName, tc: parsed.tc, s: E.startState(),
+      players: { w: null, b: null }, sans: [], status: "waiting",
+      clocks: { w: parsed.tc.base, b: parsed.tc.base },
+      lastMoveAt: null, result: null, reason: null, drawOffer: null, lastMove: null,
+      updatedAt: Date.now(),
+    };
+    room.players[color] = { name, elo: clampInt(body.elo, 100, 3500, 800), token };
+    rooms.set(room.code, room);
+    return sendJson(res, 200, { token, color, room: roomView(room, token) });
+  }
+  if (req.method === "POST" && urlPath === "/api/room/join") {
+    const body = await readBody(req);
+    const room = rooms.get(String(body.code || "").trim().toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden. Code prüfen!" });
+    const free = !room.players.w ? "w" : !room.players.b ? "b" : null;
+    if (!free) return sendJson(res, 409, { error: "Raum ist schon voll." });
+    const token = crypto.randomBytes(18).toString("hex");
+    room.players[free] = {
+      name: String(body.name || "Gast").trim().slice(0, 24) || "Gast",
+      elo: clampInt(body.elo, 100, 3500, 800), token,
+    };
+    room.status = "playing";
+    room.lastMoveAt = Date.now();
+    room.updatedAt = Date.now();
+    return sendJson(res, 200, { token, color: free, room: roomView(room, token) });
+  }
+  if (req.method === "GET" && urlPath === "/api/room/state") {
+    const room = rooms.get(String(query.get("code") || "").toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
+    return sendJson(res, 200, { room: roomView(room, query.get("token") || "") });
+  }
+  if (req.method === "POST" && urlPath === "/api/room/move") {
+    const body = await readBody(req);
+    const room = rooms.get(String(body.code || "").trim().toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
+    const view = roomView(room, body.token);
+    if (!view.me) return sendJson(res, 403, { error: "Du bist kein Spieler in diesem Raum." });
+    if (room.status !== "playing") return sendJson(res, 409, { error: "Partie läuft nicht.", room: view });
+    if (room.s.turn !== view.me) return sendJson(res, 409, { error: "Nicht dein Zug.", room: view });
+    const m = E.uciToMove(room.s, String(body.uci || ""));
+    if (!m) return sendJson(res, 400, { error: "Illegaler Zug.", room: view });
+    const now = Date.now();
+    if (room.tc.base) {
+      room.clocks[view.me] = clockLeft(room, view.me, now) + room.tc.inc;
+    }
+    room.sans.push(E.moveSAN(room.s, m));
+    room.s = E.applyMove(room.s, m);
+    room.lastMove = { from: m.from, to: m.to };
+    room.drawOffer = null;
+    room.lastMoveAt = now;
+    room.updatedAt = now;
+    const st = E.gameStatus(room.s);
+    if (st.over) { room.status = "over"; room.result = st.result; room.reason = st.reason; }
+    return sendJson(res, 200, { room: roomView(room, body.token) });
+  }
+  if (req.method === "POST" && (urlPath === "/api/room/resign" || urlPath === "/api/room/draw")) {
+    const body = await readBody(req);
+    const room = rooms.get(String(body.code || "").trim().toUpperCase());
+    if (!room) return sendJson(res, 404, { error: "Raum nicht gefunden." });
+    const view = roomView(room, body.token);
+    if (!view.me) return sendJson(res, 403, { error: "Du bist kein Spieler in diesem Raum." });
+    if (room.status === "playing") {
+      if (urlPath.endsWith("resign")) {
+        room.status = "over";
+        room.result = view.me === "w" ? "0-1" : "1-0";
+        room.reason = "Aufgegeben";
+      } else if (room.drawOffer && room.drawOffer !== view.me) {
+        room.status = "over"; room.result = "½-½"; room.reason = "Remis vereinbart"; room.drawOffer = null;
+      } else {
+        room.drawOffer = view.me;
+      }
+      room.updatedAt = Date.now();
+    }
+    return sendJson(res, 200, { room: roomView(room, body.token) });
+  }
+  return sendJson(res, 404, { error: "Unbekannte API." });
+}
+
+async function handleApi(req, res, urlPath, query) {
+  if (urlPath.startsWith("/api/room/")) return handleRoom(req, res, urlPath, query);
+  if (req.method === "GET" && urlPath === "/api/rank") {
+    const rank = Object.values(state.users).map(publicProfile)
+      .sort((a, b) => b.elo - a.elo || b.wins - a.wins).slice(0, 50);
+    return sendJson(res, 200, { rank });
+  }
+  if (req.method === "GET" && urlPath === "/api/rooms") {
+    cleanRooms();
+    const open = [...rooms.values()]
+      .filter((r) => r.status === "waiting")
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, 30)
+      .map((r) => {
+        const hostColor = r.players.w ? "w" : "b";
+        const host = r.players[hostColor];
+        return { code: r.code, tc: r.tcName, host: host.name, elo: host.elo, freeColor: hostColor === "w" ? "b" : "w" };
+      });
+    return sendJson(res, 200, { rooms: open });
+  }
+  if (req.method === "GET" && urlPath === "/api/stats") {
+    const users = Object.values(state.users);
+    const roomList = [...rooms.values()];
+    return sendJson(res, 200, {
+      players: users.length,
+      games: users.reduce((n, u) => n + (u.games || 0), 0),
+      puzzles: users.reduce((n, u) => n + (u.puzzlesSolved || 0), 0),
+      openRooms: roomList.filter((r) => r.status === "waiting").length,
+      runningGames: roomList.filter((r) => r.status === "playing").length,
+    });
+  }
+  if (req.method === "POST" && (urlPath === "/api/register" || urlPath === "/api/login")) {
+    const body = await readBody(req);
+    const name = String(body.name || "").trim().slice(0, 24);
+    const password = String(body.password || "");
+    if (!name || password.length < 4) return sendJson(res, 400, { error: "Name und Passwort (mind. 4 Zeichen) nötig." });
+    const key = name.toLowerCase();
+    if (urlPath === "/api/register") {
+      if (state.users[key]) return sendJson(res, 409, { error: "Name ist schon vergeben." });
+      state.users[key] = makeUser(name, password);
+    } else {
+      const u = state.users[key];
+      if (!u || !checkPassword(u, password)) return sendJson(res, 401, { error: "Name oder Passwort falsch." });
+    }
+    const token = crypto.randomBytes(24).toString("hex");
+    state.sessions[token] = key;
+    persist();
+    return sendJson(res, 200, { token, profile: publicProfile(state.users[key]) });
+  }
+  if (req.method === "GET" && urlPath === "/api/profile") {
+    const u = authUser(req);
+    if (!u) return sendJson(res, 401, { error: "Nicht angemeldet." });
+    return sendJson(res, 200, { profile: publicProfile(u) });
+  }
+  if (req.method === "POST" && urlPath === "/api/score") {
+    const u = authUser(req);
+    if (!u) return sendJson(res, 401, { error: "Nicht angemeldet." });
+    const body = await readBody(req);
+    u.elo = clampInt(body.elo, 100, 3500, u.elo);
+    u.puzzleElo = clampInt(body.puzzleElo, 100, 3500, u.puzzleElo);
+    u.wins = clampInt(body.wins, 0, 100000, u.wins);
+    u.losses = clampInt(body.losses, 0, 100000, u.losses);
+    u.draws = clampInt(body.draws, 0, 100000, u.draws);
+    u.games = clampInt(body.games, 0, 100000, u.games);
+    u.puzzlesSolved = clampInt(body.puzzlesSolved, 0, 100000, u.puzzlesSolved);
+    u.stormBest = clampInt(body.stormBest, 0, 100000, u.stormBest || 0);
+    u.racerWins = clampInt(body.racerWins, 0, 100000, u.racerWins || 0);
+    if (body.beaten && typeof body.beaten === "object") u.beaten = body.beaten;
+    if (body.byCat && typeof body.byCat === "object") {
+      u.byCat = u.byCat || {};
+      for (const cat of ["bullet", "blitz", "rapid", "classical"]) {
+        const c = body.byCat[cat];
+        if (c && typeof c === "object") u.byCat[cat] = {
+          elo: clampInt(c.elo, 100, 3500, 800), wins: clampInt(c.wins, 0, 100000, 0),
+          losses: clampInt(c.losses, 0, 100000, 0), draws: clampInt(c.draws, 0, 100000, 0),
+          games: clampInt(c.games, 0, 100000, 0),
+        };
+      }
+    }
+    if (Array.isArray(body.eloHistory))
+      u.eloHistory = body.eloHistory.slice(-60).map((v) => clampInt(v, 100, 3500, 800));
+    persist();
+    return sendJson(res, 200, { profile: publicProfile(u) });
+  }
+  return sendJson(res, 404, { error: "Unbekannte API." });
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, "http://localhost");
+    if (url.pathname.startsWith("/api/")) await handleApi(req, res, url.pathname, url.searchParams);
+    else serveStatic(res, url.pathname);
+  } catch (e) {
+    sendJson(res, 500, { error: "Serverfehler." });
+  }
+});
+initStorage().then(() => server.listen(PORT, () => console.log("SchachArena läuft auf Port " + PORT)));
