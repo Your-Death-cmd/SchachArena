@@ -87,24 +87,80 @@ $("searchInput").addEventListener("keydown", (e) => {
 });
 
 /* ---------- Brett zeichnen (überall gleich) ---------- */
+/* Eigene SVG-Figuren (SchachArena-Design, keine fremden Assets).
+   window.SA_PIECE_STYLE: "arena" (SVG, Standard) | classic | outline | letters */
+function pieceSVG(t, c) {
+  const fill = c === "w" ? "#f7f7f7" : "#2b2b2b";
+  const line = c === "w" ? "#1a1a1a" : "#0d0d0d";
+  const det  = c === "w" ? "#1a1a1a" : "#e8e8e8";
+  const base = '<rect x="11" y="36.5" width="23" height="4.6" rx="2.2"/>';
+  const shapes = {
+    p: '<circle cx="22.5" cy="12.5" r="6"/>' +
+       '<path d="M15.5 36.5 L18 23.5 Q22.5 21 27 23.5 L29.5 36.5 Z"/>' + base +
+       '<path class="det" d="M16.5 28.5 Q22.5 30.5 28.5 28.5"/>',
+    r: '<path d="M12 7.5 h5.2 v5 h3.6 V7.5 h3.4 v5 h3.6 V7.5 H33 V19 H12 Z"/>' +
+       '<path d="M15 19 h15 l1.6 17.5 H13.4 Z"/>' + base +
+       '<path class="det" d="M13.8 26.5 H31.2"/>',
+    n: '<path d="M13.5 36.5 V28 C13.5 24 15.5 21 18.5 18.8 L14.5 11.5 L20.5 13.8 ' +
+       'C22.5 9.8 26.5 6.8 30.5 7.8 L28.3 13.8 C31.2 16.8 32 21 32 26 V36.5 Z"/>' + base +
+       '<circle class="detfill" cx="24" cy="15" r="1.5"/>' +
+       '<path class="det" d="M17 24.5 Q21 21.5 25.5 22.5"/>',
+    b: '<circle cx="22.5" cy="6.8" r="2.9"/>' +
+       '<path d="M22.5 9.5 C28 14.5 31 18.5 31 23.5 C31 28.5 27.2 31.5 22.5 31.5 ' +
+       'C17.8 31.5 14 28.5 14 23.5 C14 18.5 17 14.5 22.5 9.5 Z"/>' +
+       '<path d="M15 36.5 Q22.5 32.5 30 36.5 Z"/>' + base +
+       '<path class="det" d="M18.8 25.5 L26.2 18.2"/>',
+    q: '<circle cx="9.5" cy="12.5" r="2.7"/><circle cx="16" cy="8.5" r="2.7"/>' +
+       '<circle cx="22.5" cy="6.8" r="2.9"/><circle cx="29" cy="8.5" r="2.7"/>' +
+       '<circle cx="35.5" cy="12.5" r="2.7"/>' +
+       '<path d="M9.5 15 L13.5 28 L16.5 15.5 L22.5 29 L28.5 15.5 L31.5 28 L35.5 15 ' +
+       'L33 33.5 Q22.5 37 12 33.5 Z"/>' + base +
+       '<path class="det" d="M15.5 31 Q22.5 34 29.5 31"/>',
+    k: '<path d="M21 3.5 h3 v3.8 h3.8 v3 H24 v3.8 h-3 v-3.8 h-3.8 v-3 H21 Z"/>' +
+       '<path d="M12.5 33.5 C10.8 23.5 14.5 16.5 22.5 16.5 C30.5 16.5 34.2 23.5 32.5 33.5 ' +
+       'Q22.5 36.8 12.5 33.5 Z"/>' + base +
+       '<path class="det" d="M15.8 27.5 Q22.5 23.8 29.2 27.5"/>',
+  };
+  return '<svg class="piece-svg" viewBox="0 0 45 45" aria-hidden="true" ' +
+    'fill="' + fill + '" stroke="' + line + '" stroke-width="1.6" ' +
+    'stroke-linejoin="round" stroke-linecap="round">' + shapes[t] +
+    '<style>.det{fill:none;stroke:' + det + ';stroke-width:1.5}' +
+    '.detfill{fill:' + det + ';stroke:none}</style></svg>';
+}
+function pieceHTML(t, c) {
+  if ((window.SA_PIECE_STYLE || "arena") === "arena") return pieceSVG(t, c);
+  return esc(GLYPH[t]);
+}
 function renderBoard(el, s, opts) {
   opts = opts || {};
   el.innerHTML = "";
+  el.classList.add("sa-board");
   const order = [];
   for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) order.push(opts.flipped ? (7 - r) * 8 + (7 - f) : r * 8 + f);
   const kingSq = inCheck(s, s.turn) ? findKing(s.board, s.turn) : -1;
+  const disp = (i) => { let f = i % 8, r = Math.floor(i / 8); if (opts.flipped) { f = 7 - f; r = 7 - r; } return [f, r]; };
+  /* Zug-Animation nur einmal pro neuer Stellung (nicht bei Auswahl-Redraw) */
+  let animKey = null;
+  if (opts.lastMove) {
+    animKey = opts.lastMove.from + "-" + opts.lastMove.to + ":" +
+      s.board.map((p) => p ? p.c + p.t : ".").join("");
+    if (el._saAnimKey === animKey) animKey = null; else el._saAnimKey = animKey;
+  }
   for (const i of order) {
     const f = i % 8, r = Math.floor(i / 8);
     const sq = document.createElement("div");
+    sq.dataset.sq = i;
     sq.className = "sq " + ((f + r) % 2 === 0 ? "light" : "dark");
     if (opts.lastMove && (opts.lastMove.from === i || opts.lastMove.to === i)) sq.classList.add("last");
     if (opts.selected === i) sq.classList.add("sel");
     if (opts.hintSq === i) sq.classList.add("hint-sq");
     if (i === kingSq) sq.classList.add("check");
-    const showFile = opts.flipped ? r === 0 : r === 7;
-    const showRank = opts.flipped ? f === 7 : f === 0;
-    if (showFile) { const c = document.createElement("span"); c.className = "coord file"; c.textContent = FILES[f]; sq.appendChild(c); }
-    if (showRank) { const c = document.createElement("span"); c.className = "coord rank"; c.textContent = 8 - r; sq.appendChild(c); }
+    if (window.SA_COORDS !== false) {
+      const showFile = opts.flipped ? r === 0 : r === 7;
+      const showRank = opts.flipped ? f === 7 : f === 0;
+      if (showFile) { const c = document.createElement("span"); c.className = "coord file"; c.textContent = FILES[f]; sq.appendChild(c); }
+      if (showRank) { const c = document.createElement("span"); c.className = "coord rank"; c.textContent = 8 - r; sq.appendChild(c); }
+    }
     if (opts.targets && opts.targets.includes(i)) {
       const d = document.createElement("div");
       d.className = s.board[i] ? "ring" : "dot";
@@ -113,11 +169,57 @@ function renderBoard(el, s, opts) {
     const p = s.board[i];
     if (p) {
       const span = document.createElement("span");
-      span.className = "piece " + p.c;
-      span.textContent = GLYPH[p.t];
+      span.className = "piece " + p.c + (opts.selected === i ? " sel-piece" : "");
+      span.innerHTML = pieceHTML(p.t, p.c);
+      if (animKey && opts.lastMove.to === i) {
+        const [tf, tr] = disp(i), [ff, fr] = disp(opts.lastMove.from);
+        span.style.setProperty("--dx", ((ff - tf) * 100) + "%");
+        span.style.setProperty("--dy", ((fr - tr) * 100) + "%");
+        span.classList.add("slide-in");
+      }
       sq.appendChild(span);
     }
-    if (opts.onSquare) sq.addEventListener("pointerdown", () => opts.onSquare(i));
+    if (opts.onSquare) {
+      sq.addEventListener("pointerdown", (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        opts.onSquare(i);
+        /* Ziehen mit der Maus: nur wenn die Figur jetzt ausgewählt ist */
+        const selSq = el.querySelector(".sq.sel");
+        if (!selSq || +selSq.dataset.sq !== i || !s.board[i]) return;
+        const rect = selSq.getBoundingClientRect();
+        const ghost = document.createElement("div");
+        ghost.className = "drag-ghost";
+        ghost.innerHTML = pieceHTML(s.board[i].t, s.board[i].c);
+        ghost.style.width = ghost.style.height = rect.width + "px";
+        let dragging = false;
+        const move = (ev) => {
+          if (!dragging && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 7) return;
+          if (!dragging) { dragging = true; document.body.appendChild(ghost); selSq.classList.add("drag-src"); }
+          ghost.style.left = (ev.clientX - rect.width / 2) + "px";
+          ghost.style.top = (ev.clientY - rect.height / 2) + "px";
+          el.querySelectorAll(".sq.drop-hover").forEach((x) => x.classList.remove("drop-hover"));
+          const under = document.elementFromPoint(ev.clientX, ev.clientY);
+          const t = under && under.closest ? under.closest(".sq") : null;
+          if (t && el.contains(t)) t.classList.add("drop-hover");
+        };
+        const up = (ev) => {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", up);
+          document.removeEventListener("pointercancel", up);
+          ghost.remove();
+          el.querySelectorAll(".sq.drop-hover,.sq.drag-src").forEach((x) =>
+            x.classList.remove("drop-hover", "drag-src"));
+          if (!dragging) return;
+          const under = document.elementFromPoint(ev.clientX, ev.clientY);
+          const t = under && under.closest ? under.closest(".sq") : null;
+          if (t && el.contains(t) && +t.dataset.sq !== i) opts.onSquare(+t.dataset.sq);
+        };
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", up);
+        document.addEventListener("pointercancel", up);
+      });
+    }
     el.appendChild(sq);
   }
 }
@@ -132,7 +234,7 @@ function choosePromo(color) {
     row.innerHTML = "";
     for (const t of ["q", "r", "b", "n"]) {
       const b = document.createElement("button");
-      b.textContent = GLYPH[t];
+      b.innerHTML = pieceHTML(t, color);
       b.style.color = color === "w" ? "#fafafa" : "#111";
       b.onclick = () => { $("promoModal").classList.add("hidden"); promoResolve(t); };
       row.appendChild(b);
@@ -355,8 +457,8 @@ function capturedText(s, myColor) {
   for (const t of ["q", "r", "b", "n", "p"]) {
     const lostByMe = Math.max(0, start[t] - (count[myColor][t] || 0));
     const lostByOpp = Math.max(0, start[t] - (count[opp(myColor)][t] || 0));
-    theirs += GLYPH[t].repeat(lostByMe);
-    mine += GLYPH[t].repeat(lostByOpp);
+    theirs += ('<span class="cap-piece">' + pieceHTML(t, myColor) + "</span>").repeat(lostByMe);
+    mine += ('<span class="cap-piece">' + pieceHTML(t, opp(myColor)) + "</span>").repeat(lostByOpp);
     diff += (lostByOpp - lostByMe) * VAL[t] / 100;
   }
   return (mine ? "Du hast geschlagen: " + mine + "  " : "") +
@@ -376,7 +478,7 @@ function drawGame() {
   $("moveList").innerHTML = game.sans.map((san, i) =>
     i % 2 === 0 ? "<span><b>" + (i / 2 + 1) + ".</b> " + esc(san) + "</span>" : "<span>" + esc(san) + "</span>"
   ).join("");
-  $("captured").textContent = capturedText(game.s, game.myColor);
+  $("captured").innerHTML = capturedText(game.s, game.myColor);
   drawClocks();
 }
 function setStatus(text) { $("gameStatus").textContent = text; }

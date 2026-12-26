@@ -11,7 +11,8 @@ const CATS=[
  {id:"storm",name:"Puzzle Storm",icon:saIcon("storm"),color:"#e67e22"},
  {id:"racer",name:"Puzzle Racer",icon:saIcon("racer"),color:"#c0392b"},
 ];
-let settings=store.get("settings",{piece:"classic",board:"brown",lang:"de",coords:true,sound:false,confirm:false});
+let settings=store.get("settings",{piece:"arena",board:"brown",lang:"de",coords:true,sound:false,confirm:false});
+if(!settings.boardV2){settings.boardV2=1;if(settings.piece==="classic")settings.piece="arena";}
 function migrate(){
  profile.byCat=profile.byCat||{}; profile.catHistory=profile.catHistory||{};
  for(const c of CATS){ if(!profile.byCat[c.id])profile.byCat[c.id]=emptyCat();
@@ -22,12 +23,15 @@ function migrate(){
  profile.recentGames=profile.recentGames||[]; profile.streakBest=profile.streakBest||0;
 }
 migrate();
-const BOARD_THEMES={brown:["#f0d9b5","#b58863"],green:["#ffffdd","#86a666"],blue:["#dee3e6","#8ca2ad"],purple:["#e8e0f0","#7d6ba8"],grey:["#e8e8e8","#8a8a8a"],pink:["#fde8f0","#d48bb0"]};
-const PIECE_STYLES={classic:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"},outline:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},letters:{k:"K",q:"D",r:"T",b:"L",n:"S",p:"B"}};
+const BOARD_THEMES={brown:["#f0d9b5","#b58863"],green:["#ffffdd","#86a666"],blue:["#dee3e6","#8ca2ad"],purple:["#e8e0f0","#7d6ba8"],grey:["#ececec","#8a8a8a"],pink:["#fde8f0","#d48bb0"],wood:["#e8cfa8","#9c6b3f"],dark:["#c3c6ce","#6f7380"]};
+const BOARD_NAMES={brown:"Braun",green:"Grün",blue:"Blau",purple:"Lila",grey:"Grau",pink:"Rosa",wood:"Holz",dark:"Dunkel"};
+const PIECE_NAMES={arena:"Arena (neu)",classic:"Klassisch",outline:"Umriss",letters:"Buchstaben"};
+const PIECE_STYLES={arena:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"},classic:{k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"},outline:{k:"♔",q:"♕",r:"♖",b:"♗",n:"♘",p:"♙"},letters:{k:"K",q:"D",r:"T",b:"L",n:"S",p:"B"}};
 function applySettings(){
  const t=BOARD_THEMES[settings.board]||BOARD_THEMES.brown;
  document.documentElement.style.setProperty("--light",t[0]);document.documentElement.style.setProperty("--dark",t[1]);
- Object.assign(GLYPH,PIECE_STYLES[settings.piece]||PIECE_STYLES.classic);
+ Object.assign(GLYPH,PIECE_STYLES[settings.piece]||PIECE_STYLES.arena);
+ window.SA_PIECE_STYLE=settings.piece||"arena"; window.SA_COORDS=settings.coords!==false;
  store.set("settings",settings); applyLang();
 }
 const I18N={SPIELEN:"PLAY",AUFGABEN:"PUZZLES",LERNEN:"LEARN",ZUSCHAUEN:"WATCH",GEMEINSCHAFT:"COMMUNITY",WERKZEUGE:"TOOLS",ANMELDEN:"LOG IN",REGISTRIEREN:"SIGN UP"};
@@ -101,7 +105,7 @@ const PAGES={
  aufbauen:()=>{let s=startState(),selPiece="wP";
   page("Stellung aufbauen","<div class='editor-tools' id='edTools'></div><div id='edBoard' class='board'></div><div class='row'><button class='btn' id='edClear'>Leer</button><button class='btn' id='edStart'>Grundstellung</button><button class='btn' id='edTurn'>Seite wechseln</button></div><p>FEN:</p><textarea id='edFen'></textarea><div class='row'><button class='btn' id='edLoad'>FEN laden</button><button class='btn' id='edPlay'>Gegen Bot spielen</button></div>");
   const tools=$("edTools");
-  for(const c of["w","b"])for(const t of["k","q","r","b","n","p"]){const b=document.createElement("button");b.textContent=GLYPH[t];b.style.color=c==="w"?"#fafafa":"#111";b.style.textShadow="0 1px 2px #000";
+  for(const c of["w","b"])for(const t of["k","q","r","b","n","p"]){const b=document.createElement("button");b.innerHTML=pieceHTML(t,c);b.className="editor-piece";b.style.color=c==="w"?"#fafafa":"#111";b.style.textShadow="0 1px 2px #000";
    b.onclick=()=>{selPiece=c+t;tools.querySelectorAll("button").forEach(x=>x.classList.remove("active"));b.classList.add("active");};tools.appendChild(b);}
   const erase=document.createElement("button");erase.textContent="✕";erase.onclick=()=>selPiece="";tools.appendChild(erase);
   function draw(){renderBoard($("edBoard"),s,{onSquare(i){s.board[i]=selPiece?{c:selPiece[0],t:selPiece[1]}:null;draw();}});$("edFen").value=toFEN(s);}
@@ -138,9 +142,10 @@ window.PAGES=PAGES;
 function settingsPage(kind){
  if(kind==="piece"||kind==="board"){
   const isPiece=kind==="piece",opts=isPiece?Object.keys(PIECE_STYLES):Object.keys(BOARD_THEMES);
-  page(isPiece?"Figurenstil":"Brett","<div class='page-grid'>"+opts.map(o=>"<div class='page-card'><h3>"+o+"</h3>"+
-   (isPiece?"<div style='font-size:44px'>"+Object.values(PIECE_STYLES[o]).join(" ")+"</div>":
-    "<div class='swatch' style='background:linear-gradient(90deg,"+BOARD_THEMES[o][0]+" 50%,"+BOARD_THEMES[o][1]+" 50%)'></div>")+
+  page(isPiece?"Figurenstil":"Brett","<div class='page-grid'>"+opts.map(o=>"<div class='page-card'><h3>"+(isPiece?PIECE_NAMES[o]:BOARD_NAMES[o])+"</h3>"+
+   (isPiece?(o==="arena"?"<div class='piece-preview'>"+["k","q","r","b","n","p"].map(t=>pieceSVG(t,"w")).join("")+["k","q","r","b","n","p"].map(t=>pieceSVG(t,"b")).join("")+"</div>"
+     :"<div style='font-size:40px'>"+Object.values(PIECE_STYLES[o]).join(" ")+"</div>"):
+    "<div class='swatch' style='background:conic-gradient("+BOARD_THEMES[o][1]+" 25%,"+BOARD_THEMES[o][0]+" 0 50%,"+BOARD_THEMES[o][1]+" 0 75%,"+BOARD_THEMES[o][0]+" 0);background-size:28px 28px'></div>")+
    "<button class='btn' data-opt='"+o+"'>Wählen</button></div>").join("")+"</div><div id='setBoard' class='board'></div>",
   ()=>{renderBoard($("setBoard"),startState(),{});
    document.querySelectorAll("[data-opt]").forEach(b=>b.onclick=()=>{settings[kind]=b.dataset.opt;applySettings();renderBoard($("setBoard"),startState(),{});toast("Gespeichert ✓");});});
