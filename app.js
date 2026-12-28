@@ -121,15 +121,25 @@ function pieceSVG(t, c) {
        'Q22.5 36.8 12.5 33.5 Z"/>' + base +
        '<path class="det" d="M15.8 27.5 Q22.5 23.8 29.2 27.5"/>',
   };
-  return '<svg class="piece-svg" viewBox="0 0 45 45" aria-hidden="true" ' +
+  /* Jede Figur exakt in der Mitte des Kästchens: Die sichtbare Fläche
+     (Bounding-Box inkl. Kontur) wird auf den viewBox-Mittelpunkt 22.5/22.5
+     zentriert. Bauer/Turm/Springer sind kürzer und saßen sonst zu tief,
+     der König minimal zu hoch. Horizontal sind alle schon mittig (11–34
+     bzw. Dame 6.8–38.2, Mitte jeweils 22.5). */
+  const dy = { p: -1.3, r: -1.8, n: -1.85, b: 0, q: 0, k: 0.2 }[t] || 0;
+  return '<svg class="piece-svg" viewBox="0 0 45 45" preserveAspectRatio="xMidYMid meet" aria-hidden="true" ' +
     'fill="' + fill + '" stroke="' + line + '" stroke-width="1.6" ' +
-    'stroke-linejoin="round" stroke-linecap="round">' + shapes[t] +
+    'stroke-linejoin="round" stroke-linecap="round">' +
+    '<g transform="translate(0 ' + dy + ')">' + shapes[t] + '</g>' +
     '<style>.det{fill:none;stroke:' + det + ';stroke-width:1.5}' +
     '.detfill{fill:' + det + ';stroke:none}</style></svg>';
 }
 function pieceHTML(t, c) {
-  if ((window.SA_PIECE_STYLE || "arena") === "arena") return pieceSVG(t, c);
-  return esc(GLYPH[t]);
+  const style = window.SA_PIECE_STYLE || "arena";
+  if (style === "arena") return pieceSVG(t, c);
+  /* Schrift-Figuren sitzen per Font-Metrik zu hoch im Feld; .piece-glyph
+     schiebt die sichtbare Fläche in die Feldmitte (Buchstaben nicht). */
+  return '<span class="piece-glyph' + (style === "letters" ? " letters" : "") + '">' + esc(GLYPH[t]) + '</span>';
 }
 function renderBoard(el, s, opts) {
   opts = opts || {};
